@@ -1,5 +1,9 @@
 # Emberworks Sandbox
 
+[![make.fun competition](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Mahgal/best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Mahgal/best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+
 A tiny browser physics playground: drop crates, beams, wheels, balls and
 rockets into a sunny yard, weld them into towers and cars, drive your
 creations around, then knock everything down and start again.
