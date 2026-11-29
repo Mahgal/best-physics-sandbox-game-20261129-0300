@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tumbleworks — Physics Sandbox</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0b1020;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#eef2ff}
+#app{display:flex;height:100vh}
+#side{width:238px;flex:0 0 238px;background:linear-gradient(180deg,#141b33,#0e1428);border-right:1px solid #2a3560;padding:14px 12px;overflow-y:auto}
+.logo{font-size:21px;font-weight:800;letter-spacing:.5px}
+.logo span{color:#ffb347}
+.tag{font-size:11px;color:#93a3d4;margin:2px 0 14px}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:#8fa0d8;margin:14px 0 7px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button{background:#1d2749;border:1px solid #33427a;color:#e8edff;border-radius:9px;padding:8px 6px;font-size:12.5px;cursor:pointer;text-align:left}
+button:hover{background:#26335f}
+button.on{background:#ffb347;color:#22160a;border-color:#ffb347;font-weight:700}
+button b{display:block;font-size:13px}
+button small{opacity:.75;font-size:10.5px}
+.wide{width:100%;text-align:center;margin-top:6px}
+label{font-size:12px;color:#b9c4ee;display:block;margin-top:9px}
+input[type=range]{width:100%;accent-color:#ffb347}
+#stage{flex:1;display:flex;flex-direction:column;min-width:0}
+#top{display:flex;align-items:center;gap:14px;background:#101830;border-bottom:1px solid #2a3560;padding:8px 14px;font-size:12.5px}
+#top .stat b{color:#ffb347;font-size:14px}
+#hint{margin-left:auto;color:#93a3d4;font-size:12px;text-align:right}
+canvas{flex:1;width:100%;display:block;background:#87b5e5;cursor:crosshair}
+.kbd{background:#26335f;border-radius:4px;padding:0 5px;font-size:11px}
+</style></head><body>
+<div id="app">
+ <aside id="side">
+  <div class="logo">TUMBLE<span>WORKS</span></div>
+  <div class="tag">Build it. Weld it. Watch it fall.</div>
+  <h3>Tools</h3>
+  <div class="grid" id="tools">
+   <button data-tool="drag" class="on"><b>✋ Grab</b><small>drag parts</small></button>
+   <button data-tool="weld"><b>🔩 Weld</b><small>join 2 parts</small></button>
+   <button data-tool="crate"><b>📦 Crate</b><small>click to drop</small></button>
+   <button data-tool="beam"><b>🪵 Beam</b><small>long plank</small></button>
+   <button data-tool="wheel"><b>🛞 Wheel</b><small>motor wheel</small></button>
+   <button data-tool="ball"><b>🔴 Ball</b><small>bouncy</small></button>
+   <button data-tool="rocket"><b>🚀 Rocket</b><small>thrust part</small></button>
+   <button data-tool="cannon"><b>💥 Cannon</b><small>click: fire!</small></button>
+   <button data-tool="erase"><b>🧹 Erase</b><small>remove part</small></button>
+   <button data-tool="bomb"><b>🧨 Charge</b><small>blast on click</small></button>
+  </div>
+  <h3>Blueprints</h3>
+  <div class="grid">
+   <button data-preset="buggy"><b>🏎 Buggy</b><small>drive: A / D</small></button>
+   <button data-preset="tower"><b>🗼 Tower</b><small>stack &amp; topple</small></button>
+   <button data-preset="bridge"><b>🌉 Bridge</b><small>span the gap</small></button>
+   <button data-preset="catapult"><b>🏹 Catapult</b><small>fling balls</small></button>
+  </div>
+  <h3>World</h3>
+  <label>Gravity <span id="gv">1.0×</span><input id="grav" type="range" min="0" max="200" value="100"></label>
+  <label>Wind <span id="wv">0</span><input id="wind" type="range" min="-100" max="100" value="0"></label>
+  <button class="wide" id="pause">⏸ Pause physics</button>
+  <button class="wide" id="clear">🗑 Clear all parts</button>
+  <h3>How to play</h3>
+  <div style="font-size:12px;line-height:1.65;color:#b9c4ee">
+   Pick a part, click the sky to drop it. <span class="kbd">Grab</span> drags anything.
+   <span class="kbd">Weld</span>: click two parts to bolt them together.
+   Wheels drive with <span class="kbd">A</span>/<span class="kbd">D</span>, rockets burn with <span class="kbd">W</span>.
+   <span class="kbd">R</span> rotates the next part, <span class="kbd">Space</span> pauses.
+  </div>
+ </aside>
+ <div id="stage">
+  <div id="top">
+   <div class="stat">Parts <b id="nparts">0</b></div>
+   <div class="stat">Bolts <b id="nbolts">0</b></div>
+   <div class="stat">Toppled <b id="ntop">0</b></div>
+   <div class="stat">Tool <b id="tname">Grab</b></div>
+   <div id="hint">A/D drive wheels · W rocket thrust · R rotate · Space pause</div>
+  </div>
+  <canvas id="cv"></canvas>
+ </div>
+</div>
+<script>
+"use strict";
+// ---------- Tumbleworks: a tiny rigid-body sandbox ----------
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0;function resize(){const r=cv.getBoundingClientRect();W=cv.width=Math.max(600,r.width|0);H=cv.height=Math.max(400,r.height|0);}
+addEventListener('resize',resize);
+const GROUND=()=>H-64;
+let bodies=[],bolts=[],particles=[],tool='drag',paused=false,spawnAngle=0,toppled=0;
+let grav=1,wind=0,keys={},dragB=null,dragOff={x:0,y:0},weldFirst=null,mouse={x:0,y:0};
+let nextId=1;
+function body(type,x,y,w,h,r,mass,color,kind){
+ const b={id:nextId++,type,x,y,vx:0,vy:0,a:0,av:0,w:w||0,h:h||0,r:r||0,color,kind:kind||type,
+  invM:mass>0?1/mass:0,rest:type==='ball'?0.55:0.08,fric:0.55,static:mass===0,dead:false,upright:true};
+ const m=mass||1;
+ b.invI=b.static?0:(type==='circle'?2/(m*r*r):12/(m*(w*w+h*h)));
+ bodies.push(b);return b;
+}
+function box(x,y,w,h,color,kind,angle){const b=body('box',x,y,w,h,0,w*h/900,color,kind);b.a=angle||0;return b;}
+function circle(x,y,r,color,kind){return body('circle',x,y,0,0,r,r*r/700,color,kind);}
+function statik(x,y,w,h,color){const b=body('box',x,y,w,h,0,0,color,'static');return b;}
+function bolt(a,b,ax,ay,bx,by,rest){bolts.push({a,b,ax,ay,bx,by,rest:rest||0});}
+function weldCenters(a,b){bolt(a,b,0,0,0,0);}
+function local(b,px,py){const c=Math.cos(b.a),s=Math.sin(b.a);return{x:b.x+px*c-py*s,y:b.y+px*s+py*c};}
+function corners(b){const hw=b.w/2,hh=b.h/2;return[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(p=>local(b,p[0],p[1]));}
+function velAt(b,px,py){return{x:b.vx-b.av*(py-b.y),y:b.vy+b.av*(px-b.x)};}
+function impulse(b,jx,jy,px,py){if(b.static)return;b.vx+=jx*b.invM;b.vy+=jy*b.invM;b.av+=((px-b.x)*jy-(py-b.y)*jx)*b.invI;}
+// collision detection -> {nx,ny,depth,px,py} normal from a to b
+function collide(a,b){
+ if(a.type==='circle'&&b.type==='circle'){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),rr=a.r+b.r;
+  if(d>=rr||d===0)return null;return{nx:dx/d,ny:dy/d,depth:rr-d,px:a.x+dx/d*a.r,py:a.y+dy/d*a.r};}
+ if(a.type==='circle'&&b.type==='box'){const c=collideBoxCircle(b,a);if(!c)return null;return{nx:-c.nx,ny:-c.ny,depth:c.depth,px:c.px,py:c.py};}
+ if(a.type==='box'&&b.type==='circle')return collideBoxCircle(a,b);
+ return collideBoxBox(a,b);
+}
+function collideBoxCircle(bx,c){
+ const cs=Math.cos(-bx.a),sn=Math.sin(-bx.a),dx=c.x-bx.x,dy=c.y-bx.y;
+ const lx=dx*cs-dy*sn,ly=dx*sn+dy*cs,hw=bx.w/2,hh=bx.h/2;
+ const qx=Math.max(-hw,Math.min(hw,lx)),qy=Math.max(-hh,Math.min(hh,ly));
+ let ddx=lx-qx,ddy=ly-qy,d=Math.hypot(ddx,ddy);
+ if(d>c.r)return null;
+ let nx,ny,depth;
+ if(d<1e-6){const px=hw-Math.abs(lx),py=hh-Math.abs(ly);if(px<py){nx=Math.sign(lx)||1;ny=0;depth=px+c.r;}else{nx=0;ny=Math.sign(ly)||1;depth=py+c.r;}}
+ else{nx=ddx/d;ny=ddy/d;depth=c.r-d;}
+ const c2=Math.cos(bx.a),s2=Math.sin(bx.a);
+ const wnx=nx*c2-ny*s2,wny=nx*s2+ny*c2,p=local(bx,qx,qy);
+ return{nx:wnx,ny:wny,depth,px:p.x,py:p.y};
+}
+function collideBoxBox(a,b){
+ const axes=[];for(const b2 of[a,b]){const c=Math.cos(b2.a),s=Math.sin(b2.a);axes.push([c,s],[-s,c]);}
+ let best=null;
+ for(const[ax,ay]of axes){
+  const pa=corners(a).map(p=>p.x*ax+p.y*ay),pb=corners(b).map(p=>p.x*ax+p.y*ay);
+  const ov=Math.min(Math.max(...pa),Math.max(...pb))-Math.max(Math.min(...pa),Math.min(...pb));
+  if(ov<=0)return null;
+  if(!best||ov<best.depth){let nx=ax,ny=ay;if((b.x-a.x)*nx+(b.y-a.y)*ny<0){nx=-nx;ny=-ny;}best={nx,ny,depth:ov};}
+ }
+ // contact manifold: every corner of each box inside the other
+ const pts=[];
+ const inside=(p,bx)=>{const cs=Math.cos(-bx.a),sn=Math.sin(-bx.a),dx=p.x-bx.x,dy=p.y-bx.y;
+  return Math.abs(dx*cs-dy*sn)<=bx.w/2+1&&Math.abs(dx*sn+dy*cs)<=bx.h/2+1;};
+ for(const p of corners(a))if(inside(p,b))pts.push(p);
+ for(const p of corners(b))if(inside(p,a))pts.push(p);
+ if(!pts.length)pts.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ return{nx:best.nx,ny:best.ny,depth:best.depth,pts};
+}
+function solveContact(a,b,c){
+ const va=velAt(a,c.px,c.py),vb=velAt(b,c.px,c.py);
+ const rvx=vb.x-va.x,rvy=vb.y-va.y,vn=rvx*c.nx+rvy*c.ny;
+ const ra={x:c.px-a.x,y:c.py-a.y},rb={x:c.px-b.x,y:c.py-b.y};
+ const k=a.invM+b.invM+a.invI*Math.pow(ra.x*c.ny-ra.y*c.nx,2)+b.invI*Math.pow(rb.x*c.ny-rb.y*c.nx,2);
+ if(k<=0)return;
+ const rest=Math.min(a.rest,b.rest);
+ let jn=-(1+rest)*vn/k; if(jn<0)jn=0;
+ impulse(a,-jn*c.nx,-jn*c.ny,c.px,c.py);impulse(b,jn*c.nx,jn*c.ny,c.px,c.py);
+ // friction
+ const va2=velAt(a,c.px,c.py),vb2=velAt(b,c.px,c.py);
+ const tx=-c.ny,ty=c.nx,vt=(vb2.x-va2.x)*tx+(vb2.y-va2.y)*ty;
+ const kt=a.invM+b.invM+a.invI*Math.pow(ra.x*ty-ra.y*tx,2)+b.invI*Math.pow(rb.x*ty-rb.y*tx,2);
+ let jt=kt>0?-vt/kt:0;const mu=Math.sqrt(a.fric*b.fric)*jn;jt=Math.max(-mu,Math.min(mu,jt));
+ impulse(a,-jt*tx,-jt*ty,c.px,c.py);impulse(b,jt*tx,jt*ty,c.px,c.py);
+ // positional correction
+ const corr=Math.max(c.depth-0.5,0)*0.6/(a.invM+b.invM||1);
+ if(!a.static){a.x-=c.nx*corr*a.invM;a.y-=c.ny*corr*a.invM;}
+ if(!b.static){b.x+=c.nx*corr*b.invM;b.y+=c.ny*corr*b.invM;}
+}
+function solveBolt(bt){
+ const pa=local(bt.a,bt.ax,bt.ay),pb=local(bt.b,bt.bx,bt.by);
+ const dx=pb.x-pa.x,dy=pb.y-pa.y,d=Math.hypot(dx,dy);if(d<0.01)return;
+ const nx=dx/d,ny=dy/d,err=d-bt.rest;
+ const va=velAt(bt.a,pa.x,pa.y),vb=velAt(bt.b,pb.x,pb.y);
+ const vn=(vb.x-va.x)*nx+(vb.y-va.y)*ny;
+ const ra={x:pa.x-bt.a.x,y:pa.y-bt.a.y},rb={x:pb.x-bt.b.x,y:pb.y-bt.b.y};
+ const k=bt.a.invM+bt.b.invM+bt.a.invI*Math.pow(ra.x*ny-ra.y*nx,2)+bt.b.invI*Math.pow(rb.x*ny-rb.y*nx,2);
+ if(k>0){const j=-vn/k;impulse(bt.a,-j*nx,-j*ny,pa.x,pa.y);impulse(bt.b,j*nx,j*ny,pb.x,pb.y);}
+ const corr=err*0.85/(bt.a.invM+bt.b.invM||1);
+ if(!bt.a.static){bt.a.x+=nx*corr*bt.a.invM;bt.a.y+=ny*corr*bt.a.invM;}
+ if(!bt.b.static){bt.b.x-=nx*corr*bt.b.invM;bt.b.y-=ny*corr*bt.b.invM;}
+}
+function step(dt){
+ const g=900*grav;
+ for(const b of bodies){if(b.static)continue;
+  b.vy+=g*dt;b.vx+=wind*140*dt;
+  if(b.kind==='wheel'){const dir=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0);if(dir)b.av+=dir*22*dt;}
+  if(b.kind==='rocket'&&(keys['w']||keys['arrowup'])){b.vx+=Math.cos(b.a-Math.PI/2)*1600*dt;b.vy+=Math.sin(b.a-Math.PI/2)*1600*dt;
+   if(Math.random()<0.7)particles.push({x:b.x-Math.cos(b.a-Math.PI/2)*26,y:b.y-Math.sin(b.a-Math.PI/2)*26,vx:-Math.cos(b.a-Math.PI/2)*120+(Math.random()-0.5)*40,vy:-Math.sin(b.a-Math.PI/2)*120+60,life:0.5,c:'#ffb347',r:4+Math.random()*4});}
+  b.vx*=0.999;b.vy*=0.999;b.av*=0.995;
+  if(Math.hypot(b.vx,b.vy)<14&&Math.abs(b.av)<0.12){b.vx*=0.82;b.vy*=0.82;b.av*=0.7;}
+ }
+ if(dragB&&!dragB.static){const tx=mouse.x-dragOff.x,ty=mouse.y-dragOff.y;
+  dragB.vx+=(tx-dragB.x)*18*dt*8;dragB.vy+=(ty-dragB.y)*18*dt*8;dragB.vx*=0.85;dragB.vy*=0.85;dragB.av*=0.9;}
+ for(const b of bodies){if(b.static)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.av*dt;
+  if(b.x<20){b.x=20;b.vx=Math.abs(b.vx)*0.4;}if(b.x>W-20){b.x=W-20;b.vx=-Math.abs(b.vx)*0.4;}
+  if(b.kind==='crate'||b.kind==='beam'){const up=Math.abs(Math.sin(b.a))<0.5;if(b.upright&&!up&&Math.abs(b.av)>0.6){toppled++;}b.upright=up;}
+ }
+ for(let it=0;it<10;it++){
+  for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
+   const a=bodies[i],b=bodies[j];if(a.static&&b.static)continue;
+   if(bolts.some(bt=>(bt.a===a&&bt.b===b)||(bt.a===b&&bt.b===a)))continue;
+   const c=collide(a,b);if(c){const pts=c.pts||[{x:c.px,y:c.py}];for(const p of pts)solveContact(a,b,{nx:c.nx,ny:c.ny,depth:c.depth/pts.length,px:p.x,py:p.y});}
+  }
+  for(const bt of bolts)solveBolt(bt);
+ }
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.life-=dt;}
+ particles=particles.filter(p=>p.life>0);
+ bodies=bodies.filter(b=>!b.dead&&b.y<H+400);
+ bolts=bolts.filter(bt=>!bt.a.dead&&!bt.b.dead);
+}
+// ---------- presets ----------
+function clearAll(){bodies=bodies.filter(b=>b.kind==='ground');bolts=[];toppled=0;}
+function preset(name){
+ clearAll();const gy=GROUND();
+ if(name==='buggy'){const x=W*0.42,y=gy-120;
+  const ch=box(x,y,150,26,'#e4572e','chassis');const cab=box(x-8,y-32,74,40,'#f2a03d','cab');
+  const w1=circle(x-52,y+26,24,'#2b2f3a','wheel'),w2=circle(x+52,y+26,24,'#2b2f3a','wheel');
+  bolt(ch,w1,-52,26,0,0);bolt(ch,w2,52,26,0,0);weldCenters(ch,cab);
+  const rk=box(x-84,y-8,16,44,'#d64550','rocket');rk.a=Math.PI/2;bolt(ch,rk,-84,-8,0,0);
+  box(x+190,gy-14,120,28,'#7a8ba8','ramp',-0.22);box(x+330,gy-30,90,60,'#8fa3c4','block');
+  for(let i=0;i<4;i++)box(x+430+i*4,gy-22-i*44,44,44,['#f2a03d','#4ea5d9','#7bc950','#e4572e'][i],'crate');
+ }
+ if(name==='tower'){const x=W*0.5;
+  for(let r2=0;r2<5;r2++)for(let c2=0;c2<3;c2++)box(x-66+c2*66,gy-23-r2*45,64,44,['#4ea5d9','#f2a03d','#7bc950','#e4572e','#9b7ede'][(r2+c2)%5],'crate');
+  box(x,gy-252,220,20,'#8a5a33','beam');circle(x+180,gy-30,26,'#d64550','ball');
+  box(x-260,gy-20,90,40,'#8fa3c4','block');
+ }
+ if(name==='bridge'){const y=gy-150;const x1=W*0.16,x2=W*0.84;
+  statik(x1,y+60,150,120,'#5b6b8c');statik(x2,y+60,150,120,'#5b6b8c');
+  const p1=bodies.find(b=>b.static&&b.kind!=='ground'),p2=bodies.filter(b=>b.static&&b.kind!=='ground')[1];
+  const deck=box((x1+x2)/2,y,x2-x1+40,18,'#8a5a33','beam');
+  bolt(deck,p1,-(x2-x1)/2+30,0,60,-55);bolt(deck,p1,-(x2-x1)/2+30,9,60,-40);
+  bolt(deck,p2,(x2-x1)/2-30,0,-60,-55);bolt(deck,p2,(x2-x1)/2-30,9,-60,-40);
+  const s1=box((x1+x2)/2-90,y+46,150,14,'#a06a3b','beam',0.5);bolt(deck,s1,-90,9,60,-30);
+  const s2=box((x1+x2)/2+90,y+46,150,14,'#a06a3b','beam',-0.5);bolt(deck,s2,90,9,-60,-30);
+  bolt(s1,s2,60,30,-60,30);
+  const car=box(x1+40,y-40,90,22,'#e4572e','chassis');const w1=circle(x1+12,y-16,16,'#2b2f3a','wheel'),w2=circle(x1+68,y-16,16,'#2b2f3a','wheel');
+  bolt(car,w1,-28,24,0,0);bolt(car,w2,28,24,0,0);
+  box(W*0.5,gy-24,70,48,'#7bc950','crate');
+ }
+ if(name==='catapult'){const x=W*0.3,y=gy-40;
+  const base=box(x,y,170,22,'#8a5a33','beam');const arm=box(x+10,y-70,16,150,'#a06a3b','beam');
+  bolt(base,arm,10,-11,0,60);const cup=box(x+10,y-150,54,14,'#5b6b8c','beam');weldCenters(arm,cup);
+  const w1=circle(x-60,y+24,20,'#2b2f3a','wheel'),w2=circle(x+60,y+24,20,'#2b2f3a','wheel');bolt(base,w1,-60,24,0,0);bolt(base,w2,60,24,0,0);
+  circle(x+10,y-168,17,'#d64550','ball');
+  for(let i=0;i<3;i++)box(W*0.72,gy-22-i*44,44,44,'#4ea5d9','crate');
+  box(W*0.72,gy-154,120,16,'#8a5a33','beam');
+ }
+}
+// ---------- scenery ----------
+let staticsDone=false;
+function scenery(){if(staticsDone)return;staticsDone=true;const g=statik(W/2,GROUND()+40,W*3,80,'#578c40');g.kind='ground';}
+// ---------- rendering ----------
+function draw(){
+ const gy=GROUND();
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#7db8f0');sky.addColorStop(0.6,'#bfe0fb');sky.addColorStop(1,'#eaf6ff');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.85)';
+ for(const[cx,cy,s]of[[150,80,1],[420,55,0.7],[760,95,1.2],[1050,60,0.8],[1300,110,1]]){if(cx>W+120)continue;
+  ctx.beginPath();ctx.ellipse(cx% (W+200),cy,52*s,17*s,0,0,7);ctx.ellipse(cx%(W+200)+34*s,cy+5,38*s,13*s,0,0,7);ctx.fill();}
+ ctx.fillStyle='rgba(90,130,180,.35)';
+ for(let i=0;i<7;i++){const bx=i*(W/6)-40;ctx.beginPath();ctx.moveTo(bx,gy);ctx.lineTo(bx+90,gy-90-(i%3)*36);ctx.lineTo(bx+190,gy);ctx.fill();}
+ ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1;
+ for(let x=0;x<W;x+=44){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,gy);ctx.stroke();}
+ for(let y=0;y<gy;y+=44){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+ const grd=ctx.createLinearGradient(0,gy,0,H);grd.addColorStop(0,'#69a84f');grd.addColorStop(0.25,'#578c40');grd.addColorStop(1,'#3f6b2e');
+ ctx.fillStyle=grd;ctx.fillRect(0,gy,W,H-gy);
+ ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(0,gy,W,3);
+ for(const b of bodies){if(b.static&&b.kind!=='ground')drawBody(b,true);}
+ for(const b of bodies){if(!b.static)drawBody(b,false);}
+ ctx.strokeStyle='#39415e';ctx.lineWidth=3;
+ for(const bt of bolts){const pa=local(bt.a,bt.ax,bt.ay),pb=local(bt.b,bt.bx,bt.by);
+  ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke();
+  ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc((pa.x+pb.x)/2,(pa.y+pb.y)/2,4.5,0,7);ctx.fill();}
+ for(const p of particles){ctx.globalAlpha=Math.max(p.life*2,0);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+ if(weldFirst){ctx.strokeStyle='#ffb347';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.arc(weldFirst.x,weldFirst.y,26,0,7);ctx.stroke();ctx.setLineDash([]);}
+ if(['crate','beam','wheel','ball','rocket'].includes(tool)){ctx.globalAlpha=0.45;ctx.fillStyle='#fff';
+  ctx.save();ctx.translate(mouse.x,mouse.y);ctx.rotate(spawnAngle);ctx.strokeStyle='#fff';ctx.lineWidth=2;
+  if(tool==='wheel'||tool==='ball'){ctx.beginPath();ctx.arc(0,0,tool==='wheel'?24:17,0,7);ctx.stroke();}
+  else{const s={crate:[44,44],beam:[120,18],rocket:[18,52]}[tool];ctx.strokeRect(-s[0]/2,-s[1]/2,s[0],s[1]);}
+  ctx.restore();ctx.globalAlpha=1;}
+ document.getElementById('nparts').textContent=bodies.filter(b=>!b.static).length;
+ document.getElementById('nbolts').textContent=bolts.length;
+ document.getElementById('ntop').textContent=toppled;
+}
+function drawBody(b,isStatic){
+ ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.a);
+ ctx.shadowColor='rgba(20,30,60,.35)';ctx.shadowBlur=6;ctx.shadowOffsetY=4;
+ if(b.type==='circle'){
+  ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(0,0,b.r,0,7);ctx.fill();
+  ctx.shadowBlur=0;
+  if(b.kind==='wheel'){ctx.fillStyle='#454c63';ctx.beginPath();ctx.arc(0,0,b.r*0.62,0,7);ctx.fill();
+   ctx.strokeStyle='#cfd8ff';ctx.lineWidth=3;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(i*Math.PI/2)*b.r*0.6,Math.sin(i*Math.PI/2)*b.r*0.6);ctx.stroke();}
+   ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(0,0,4.5,0,7);ctx.fill();}
+  else{ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.arc(-b.r*0.35,-b.r*0.35,b.r*0.28,0,7);ctx.fill();}
+ }else{
+  ctx.fillStyle=b.color;const w=b.w,h=b.h;
+  ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,4);ctx.fill();ctx.shadowBlur=0;
+  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=2;ctx.strokeRect(-w/2+1,-h/2+1,w-2,h-2);
+  if(b.kind==='crate'){ctx.strokeStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.moveTo(-w/2,-h/2);ctx.lineTo(w/2,h/2);ctx.moveTo(w/2,-h/2);ctx.lineTo(-w/2,h/2);ctx.stroke();}
+  if(b.kind==='beam'){ctx.strokeStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.moveTo(-w/2+6,0);ctx.lineTo(w/2-6,0);ctx.stroke();}
+  if(b.kind==='rocket'){ctx.fillStyle='#ffd166';ctx.beginPath();ctx.moveTo(0,-h/2-12);ctx.lineTo(-w/2,-h/2);ctx.lineTo(w/2,-h/2);ctx.fill();
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-6,5,0,7);ctx.fill();}
+  if(b.kind==='cab'){ctx.fillStyle='#bfe0fb';ctx.fillRect(-w/2+8,-h/2+7,w-16,14);}
+  if(isStatic){ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillRect(-w/2,-h/2,w,5);}
+ }
+ ctx.restore();
+}
+// ---------- input ----------
+function pick(x,y){let best=null,bd=1e9;for(const b of bodies){if(b.static)continue;
+ const d=Math.hypot(b.x-x,b.y-y);const rr=b.type==='circle'?b.r+8:Math.hypot(b.w,b.h)/2;
+ if(d<rr&&d<bd){bd=d;best=b;}}return best;}
+function spawn(kind,x,y){
+ if(kind==='crate')box(x,y,44,44,['#f2a03d','#4ea5d9','#7bc950','#e4572e','#9b7ede'][nextId%5],'crate',spawnAngle);
+ else if(kind==='beam')box(x,y,120,18,'#8a5a33','beam',spawnAngle);
+ else if(kind==='wheel')circle(x,y,24,'#2b2f3a','wheel');
+ else if(kind==='ball')circle(x,y,17,'#d64550','ball');
+ else if(kind==='rocket'){const r2=box(x,y,18,52,'#d64550','rocket',spawnAngle);}
+}
+cv.addEventListener('pointerdown',e=>{
+ const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
+ if(tool==='drag'){const b=pick(mouse.x,mouse.y);if(b){dragB=b;dragOff={x:mouse.x-b.x,y:mouse.y-b.y};}}
+ else if(tool==='weld'){const b=pick(mouse.x,mouse.y);if(b){if(!weldFirst)weldFirst=b;else if(b!==weldFirst){weldCenters(weldFirst,b);weldFirst=null;}}}
+ else if(tool==='erase'){const b=pick(mouse.x,mouse.y);if(b)b.dead=true;}
+ else if(tool==='cannon'){const b=circle(40,GROUND()-30,13,'#39415e','ball');b.vx=620;b.vy=-360;}
+ else if(tool==='bomb'){for(const b of bodies){if(b.static)continue;const dx=b.x-mouse.x,dy=b.y-mouse.y,d=Math.max(Math.hypot(dx,dy),30);
+  b.vx+=dx/d*9000/d*8;b.vy+=dy/d*9000/d*8-60;b.av+=(Math.random()-0.5)*3;}
+  for(let i=0;i<26;i++)particles.push({x:mouse.x,y:mouse.y,vx:(Math.random()-0.5)*420,vy:(Math.random()-0.5)*420,life:0.6,c:['#ffb347','#e4572e','#ffd166'][i%3],r:3+Math.random()*5});}
+ else spawn(tool,mouse.x,mouse.y);
+});
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;});
+addEventListener('pointerup',()=>dragB=null);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+ if(e.key===' '){e.preventDefault();togglePause();}
+ if(e.key.toLowerCase()==='r')spawnAngle+=Math.PI/8;});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function togglePause(){paused=!paused;document.getElementById('pause').textContent=paused?'▶ Resume physics':'⏸ Pause physics';}
+document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>{
+ document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('on'));btn.classList.add('on');
+ tool=btn.dataset.tool;weldFirst=null;document.getElementById('tname').textContent=btn.querySelector('b').textContent.replace(/^\S+\s/,'');});
+document.querySelectorAll('[data-preset]').forEach(btn=>btn.onclick=()=>preset(btn.dataset.preset));
+document.getElementById('pause').onclick=togglePause;
+document.getElementById('clear').onclick=clearAll;
+document.getElementById('grav').oninput=e=>{grav=e.target.value/100;document.getElementById('gv').textContent=grav.toFixed(1)+'×';};
+document.getElementById('wind').oninput=e=>{wind=e.target.value/100;document.getElementById('wv').textContent=e.target.value;};
+// ---------- loop & shots ----------
+resize();scenery();
+const shot=new URLSearchParams(location.search).get('shot');
+function runSteps(n,drive){for(let i=0;i<n;i++){if(drive)keys['d']=true;step(1/60);}keys['d']=false;}
+if(shot==='build'){preset('tower');spawn('crate',W*0.5-160,GROUND()-160);runSteps(34);}
+else if(shot==='collapse'){preset('tower');runSteps(34);const b=circle(430,GROUND()-250,24,'#d64550','ball');b.vx=920;b.vy=-120;runSteps(14);
+ for(const bd of bodies){if(bd.static)continue;const dx=bd.x-(W*0.5-120),dy=bd.y-(GROUND()-90),d=Math.max(Math.hypot(dx,dy),40);bd.vx+=dx/d*26000/d;bd.vy+=dy/d*26000/d-120;bd.av+=dx*0.004;}
+ runSteps(20);}
+else if(shot==='vehicle'){preset('buggy');runSteps(95,true);}
+else if(shot==='result'){preset('bridge');runSteps(25);runSteps(55,true);}
+else{preset('buggy');}
+let last=performance.now(),acc=0;
+function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000,0.05);last=t;
+ if(!paused){acc+=dt;while(acc>1/60){step(1/60);acc-=1/60;}}
+ draw();}
+requestAnimationFrame(frame);
+</script></body></html>
