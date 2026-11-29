@@ -1,357 +1,841 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tumbleworks — Physics Sandbox</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23e8590c'/%3E%3C/svg%3E">
+<title>Emberworks Sandbox — Build, Weld, Drive, Demolish</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#0b1020;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#eef2ff}
-#app{display:flex;height:100vh}
-#side{width:238px;flex:0 0 238px;background:linear-gradient(180deg,#141b33,#0e1428);border-right:1px solid #2a3560;padding:14px 12px;overflow-y:auto}
-.logo{font-size:21px;font-weight:800;letter-spacing:.5px}
-.logo span{color:#ffb347}
-.tag{font-size:11px;color:#93a3d4;margin:2px 0 14px}
-h3{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:#8fa0d8;margin:14px 0 7px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-button{background:#1d2749;border:1px solid #33427a;color:#e8edff;border-radius:9px;padding:8px 6px;font-size:12.5px;cursor:pointer;text-align:left}
-button:hover{background:#26335f}
-button.on{background:#ffb347;color:#22160a;border-color:#ffb347;font-weight:700}
-button b{display:block;font-size:13px}
-button small{opacity:.75;font-size:10.5px}
-.wide{width:100%;text-align:center;margin-top:6px}
-label{font-size:12px;color:#b9c4ee;display:block;margin-top:9px}
-input[type=range]{width:100%;accent-color:#ffb347}
-#stage{flex:1;display:flex;flex-direction:column;min-width:0}
-#top{display:flex;align-items:center;gap:14px;background:#101830;border-bottom:1px solid #2a3560;padding:8px 14px;font-size:12.5px}
-#top .stat b{color:#ffb347;font-size:14px}
-#hint{margin-left:auto;color:#93a3d4;font-size:12px;text-align:right}
-canvas{flex:1;width:100%;display:block;background:#87b5e5;cursor:crosshair}
-.kbd{background:#26335f;border-radius:4px;padding:0 5px;font-size:11px}
-</style></head><body>
-<div id="app">
- <aside id="side">
-  <div class="logo">TUMBLE<span>WORKS</span></div>
-  <div class="tag">Build it. Weld it. Watch it fall.</div>
-  <h3>Tools</h3>
-  <div class="grid" id="tools">
-   <button data-tool="drag" class="on"><b>✋ Grab</b><small>drag parts</small></button>
-   <button data-tool="weld"><b>🔩 Weld</b><small>join 2 parts</small></button>
-   <button data-tool="crate"><b>📦 Crate</b><small>click to drop</small></button>
-   <button data-tool="beam"><b>🪵 Beam</b><small>long plank</small></button>
-   <button data-tool="wheel"><b>🛞 Wheel</b><small>motor wheel</small></button>
-   <button data-tool="ball"><b>🔴 Ball</b><small>bouncy</small></button>
-   <button data-tool="rocket"><b>🚀 Rocket</b><small>thrust part</small></button>
-   <button data-tool="cannon"><b>💥 Cannon</b><small>click: fire!</small></button>
-   <button data-tool="erase"><b>🧹 Erase</b><small>remove part</small></button>
-   <button data-tool="bomb"><b>🧨 Charge</b><small>blast on click</small></button>
+  :root{
+    --ink:#1d2733; --panel:#ffffff; --panel2:#eef4f9; --line:#cfdce8;
+    --accent:#e8590c; --accent2:#1971c2; --good:#2b8a3e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#dcebf5;color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  #wrap{max-width:1320px;margin:0 auto;padding:10px 12px 14px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:2px 2px 8px}
+  header h1{font-size:26px;margin:0;letter-spacing:.4px}
+  header h1 .flame{color:var(--accent)}
+  header p{margin:0;color:#43566b;font-size:14px}
+  #bar{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
+    box-shadow:0 2px 10px rgba(29,39,51,.08)}
+  .group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .group .lbl{font-size:11px;font-weight:700;letter-spacing:.08em;color:#5b7186;text-transform:uppercase;margin-right:2px}
+  button{font:inherit;font-size:13.5px;padding:6px 11px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);cursor:pointer;transition:background .12s,transform .05s}
+  button:hover{background:#dfeaf4}
+  button:active{transform:translateY(1px)}
+  button.on{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:600}
+  button.preset{background:#fff4e6;border-color:#ffd8a8}
+  button.preset:hover{background:#ffe8cc}
+  button.warn{background:#fff5f5;border-color:#ffc9c9}
+  input[type=range]{width:130px;accent-color:var(--accent)}
+  #stats{margin-left:auto;font-size:13px;color:#43566b;background:var(--panel2);
+    border:1px solid var(--line);border-radius:8px;padding:5px 10px;white-space:nowrap}
+  #stage{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 6px 24px rgba(29,39,51,.14);background:#bfe3f7}
+  canvas{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none}
+  #hint{margin-top:8px;font-size:13.5px;color:#33475e;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:8px 12px;line-height:1.55}
+  kbd{background:#1d2733;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;font-family:inherit}
+  footer{margin-top:8px;font-size:12.5px;color:#5b7186;text-align:center}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1><span class="flame">Emberworks</span> Sandbox</h1>
+    <p>Build it, weld it, drive it — then knock it down. A tiny rigid-body playground.</p>
+  </header>
+
+  <div id="bar">
+    <div class="group" id="tools">
+      <span class="lbl">Tool</span>
+      <button data-tool="drag" class="on">✋ Drag</button>
+      <button data-tool="crate">📦 Crate</button>
+      <button data-tool="beam">📏 Beam</button>
+      <button data-tool="wheel">🛞 Wheel</button>
+      <button data-tool="ball">⚪ Ball</button>
+      <button data-tool="rocket">🚀 Rocket</button>
+      <button data-tool="weld">🔩 Weld</button>
+      <button data-tool="erase">🧹 Erase</button>
+    </div>
+    <div class="group" id="presets">
+      <span class="lbl">Blueprints</span>
+      <button class="preset" data-preset="car">Scout Car</button>
+      <button class="preset" data-preset="tower">Watchtower</button>
+      <button class="preset" data-preset="bridge">Canyon Bridge</button>
+      <button class="preset" data-preset="sled">Rocket Sled</button>
+    </div>
+    <div class="group">
+      <span class="lbl">Gravity</span>
+      <input type="range" id="grav" min="0" max="2000" step="20" value="900">
+      <span id="gravVal">900</span>
+    </div>
+    <div class="group">
+      <button id="pauseBtn">⏸ Pause</button>
+      <button id="clearBtn" class="warn">Clear all</button>
+    </div>
+    <div id="stats">parts 0 · welds 0 · 60 fps</div>
   </div>
-  <h3>Blueprints</h3>
-  <div class="grid">
-   <button data-preset="buggy"><b>🏎 Buggy</b><small>drive: A / D</small></button>
-   <button data-preset="tower"><b>🗼 Tower</b><small>stack &amp; topple</small></button>
-   <button data-preset="bridge"><b>🌉 Bridge</b><small>span the gap</small></button>
-   <button data-preset="catapult"><b>🏹 Catapult</b><small>fling balls</small></button>
+
+  <div id="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
+
+  <div id="hint">
+    Pick a part tool and click the sky to drop it. <b>Drag</b> grabs any part.
+    <b>Weld</b>: click two parts to fuse them (wheels get a free-spinning axle instead).
+    Drive wheels with <kbd>A</kbd>/<kbd>D</kbd>, fire rockets with <kbd>W</kbd>,
+    <kbd>Space</kbd> pauses. Weld a car together, then floor it into your own tower.
   </div>
-  <h3>World</h3>
-  <label>Gravity <span id="gv">1.0×</span><input id="grav" type="range" min="0" max="200" value="100"></label>
-  <label>Wind <span id="wv">0</span><input id="wind" type="range" min="-100" max="100" value="0"></label>
-  <button class="wide" id="pause">⏸ Pause physics</button>
-  <button class="wide" id="clear">🗑 Clear all parts</button>
-  <h3>How to play</h3>
-  <div style="font-size:12px;line-height:1.65;color:#b9c4ee">
-   Pick a part, click the sky to drop it. <span class="kbd">Grab</span> drags anything.
-   <span class="kbd">Weld</span>: click two parts to bolt them together.
-   Wheels drive with <span class="kbd">A</span>/<span class="kbd">D</span>, rockets burn with <span class="kbd">W</span>.
-   <span class="kbd">R</span> rotates the next part, <span class="kbd">Space</span> pauses.
-  </div>
- </aside>
- <div id="stage">
-  <div id="top">
-   <div class="stat">Parts <b id="nparts">0</b></div>
-   <div class="stat">Bolts <b id="nbolts">0</b></div>
-   <div class="stat">Toppled <b id="ntop">0</b></div>
-   <div class="stat">Tool <b id="tname">Grab</b></div>
-   <div id="hint">A/D drive wheels · W rocket thrust · R rotate · Space pause</div>
-  </div>
-  <canvas id="cv"></canvas>
- </div>
+  <footer>Emberworks Sandbox — an original physics toy. Everything runs locally in your browser.</footer>
 </div>
+
 <script>
 "use strict";
-// ---------- Tumbleworks: a tiny rigid-body sandbox ----------
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
-let W=0,H=0;function resize(){const r=cv.getBoundingClientRect();W=cv.width=Math.max(600,r.width|0);H=cv.height=Math.max(400,r.height|0);}
-addEventListener('resize',resize);
-const GROUND=()=>H-64;
-let bodies=[],bolts=[],particles=[],tool='drag',paused=false,spawnAngle=0,toppled=0;
-let grav=1,wind=0,keys={},dragB=null,dragOff={x:0,y:0},weldFirst=null,mouse={x:0,y:0};
-let nextId=1;
-function body(type,x,y,w,h,r,mass,color,kind){
- const b={id:nextId++,type,x,y,vx:0,vy:0,a:0,av:0,w:w||0,h:h||0,r:r||0,color,kind:kind||type,
-  invM:mass>0?1/mass:0,rest:type==='ball'?0.55:0.08,fric:0.55,static:mass===0,dead:false,upright:true};
- const m=mass||1;
- b.invI=b.static?0:(type==='circle'?2/(m*r*r):12/(m*(w*w+h*h)));
- bodies.push(b);return b;
+/* ============================================================
+   Emberworks Sandbox
+   A hand-rolled 2D rigid-body engine: boxes and circles with
+   gravity, impulse collisions, friction, spin, welds and axles.
+   No libraries, no network — just canvas and arithmetic.
+   ============================================================ */
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const GROUND_Y = 622;           // top surface of the ground strip
+const DT = 1 / 60;              // fixed physics tick
+const SUB = 3;                  // substeps per tick
+const ITER = 16;                // solver iterations per substep
+
+let gravity = 900;
+let paused = false;
+let tool = 'drag';
+let bodies = [];
+let joints = [];                // {a, b, ax, ay, bx, by, rigid, relAngle}
+let particles = [];
+let nextId = 1;
+let weldFirst = null;           // first part picked by the weld tool
+let dragBody = null, dragDX = 0, dragDY = 0;
+let mouse = { x: W / 2, y: H / 3, down: false };
+let keys = {};
+let fpsSmooth = 60;
+let simTime = 0;
+
+/* ---------------- vector helpers ---------------- */
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+function cross(ax, ay, bx, by) { return ax * by - ay * bx; }
+
+/* ---------------- bodies ---------------- */
+function makeBody(kind, x, y) {
+  const b = {
+    id: nextId++, kind, x, y, vx: 0, vy: 0, angle: 0, av: 0,
+    shape: 'box', w: 44, h: 44, r: 20, hue: 0, thrust: 0
+  };
+  if (kind === 'crate') { b.w = 46; b.h = 46; b.hue = 32; }
+  if (kind === 'beam')  { b.w = 150; b.h = 18; b.hue = 210; }
+  if (kind === 'wheel') { b.shape = 'circle'; b.r = 22; }
+  if (kind === 'ball')  { b.shape = 'circle'; b.r = 19; b.hue = 350; }
+  if (kind === 'rocket'){ b.w = 26; b.h = 58; b.hue = 8; }
+  const area = b.shape === 'circle' ? Math.PI * b.r * b.r : b.w * b.h;
+  b.mass = Math.max(0.6, area / 900);
+  b.invMass = 1 / b.mass;
+  b.inertia = b.shape === 'circle'
+    ? 0.5 * b.mass * b.r * b.r
+    : b.mass * (b.w * b.w + b.h * b.h) / 12;
+  b.invI = 1 / b.inertia;
+  return b;
 }
-function box(x,y,w,h,color,kind,angle){const b=body('box',x,y,w,h,0,w*h/900,color,kind);b.a=angle||0;return b;}
-function circle(x,y,r,color,kind){return body('circle',x,y,0,0,r,r*r/700,color,kind);}
-function statik(x,y,w,h,color){const b=body('box',x,y,w,h,0,0,color,'static');return b;}
-function bolt(a,b,ax,ay,bx,by,rest){bolts.push({a,b,ax,ay,bx,by,rest:rest||0});}
-function weldCenters(a,b){bolt(a,b,0,0,0,0);}
-function local(b,px,py){const c=Math.cos(b.a),s=Math.sin(b.a);return{x:b.x+px*c-py*s,y:b.y+px*s+py*c};}
-function corners(b){const hw=b.w/2,hh=b.h/2;return[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(p=>local(b,p[0],p[1]));}
-function velAt(b,px,py){return{x:b.vx-b.av*(py-b.y),y:b.vy+b.av*(px-b.x)};}
-function impulse(b,jx,jy,px,py){if(b.static)return;b.vx+=jx*b.invM;b.vy+=jy*b.invM;b.av+=((px-b.x)*jy-(py-b.y)*jx)*b.invI;}
-// collision detection -> {nx,ny,depth,px,py} normal from a to b
-function collide(a,b){
- if(a.type==='circle'&&b.type==='circle'){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),rr=a.r+b.r;
-  if(d>=rr||d===0)return null;return{nx:dx/d,ny:dy/d,depth:rr-d,px:a.x+dx/d*a.r,py:a.y+dy/d*a.r};}
- if(a.type==='circle'&&b.type==='box'){const c=collideBoxCircle(b,a);if(!c)return null;return{nx:-c.nx,ny:-c.ny,depth:c.depth,px:c.px,py:c.py};}
- if(a.type==='box'&&b.type==='circle')return collideBoxCircle(a,b);
- return collideBoxBox(a,b);
-}
-function collideBoxCircle(bx,c){
- const cs=Math.cos(-bx.a),sn=Math.sin(-bx.a),dx=c.x-bx.x,dy=c.y-bx.y;
- const lx=dx*cs-dy*sn,ly=dx*sn+dy*cs,hw=bx.w/2,hh=bx.h/2;
- const qx=Math.max(-hw,Math.min(hw,lx)),qy=Math.max(-hh,Math.min(hh,ly));
- let ddx=lx-qx,ddy=ly-qy,d=Math.hypot(ddx,ddy);
- if(d>c.r)return null;
- let nx,ny,depth;
- if(d<1e-6){const px=hw-Math.abs(lx),py=hh-Math.abs(ly);if(px<py){nx=Math.sign(lx)||1;ny=0;depth=px+c.r;}else{nx=0;ny=Math.sign(ly)||1;depth=py+c.r;}}
- else{nx=ddx/d;ny=ddy/d;depth=c.r-d;}
- const c2=Math.cos(bx.a),s2=Math.sin(bx.a);
- const wnx=nx*c2-ny*s2,wny=nx*s2+ny*c2,p=local(bx,qx,qy);
- return{nx:wnx,ny:wny,depth,px:p.x,py:p.y};
-}
-function collideBoxBox(a,b){
- const axes=[];for(const b2 of[a,b]){const c=Math.cos(b2.a),s=Math.sin(b2.a);axes.push([c,s],[-s,c]);}
- let best=null;
- for(const[ax,ay]of axes){
-  const pa=corners(a).map(p=>p.x*ax+p.y*ay),pb=corners(b).map(p=>p.x*ax+p.y*ay);
-  const ov=Math.min(Math.max(...pa),Math.max(...pb))-Math.max(Math.min(...pa),Math.min(...pb));
-  if(ov<=0)return null;
-  if(!best||ov<best.depth){let nx=ax,ny=ay;if((b.x-a.x)*nx+(b.y-a.y)*ny<0){nx=-nx;ny=-ny;}best={nx,ny,depth:ov};}
- }
- // contact manifold: every corner of each box inside the other
- const pts=[];
- const inside=(p,bx)=>{const cs=Math.cos(-bx.a),sn=Math.sin(-bx.a),dx=p.x-bx.x,dy=p.y-bx.y;
-  return Math.abs(dx*cs-dy*sn)<=bx.w/2+1&&Math.abs(dx*sn+dy*cs)<=bx.h/2+1;};
- for(const p of corners(a))if(inside(p,b))pts.push(p);
- for(const p of corners(b))if(inside(p,a))pts.push(p);
- if(!pts.length)pts.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
- return{nx:best.nx,ny:best.ny,depth:best.depth,pts};
-}
-function solveContact(a,b,c){
- const va=velAt(a,c.px,c.py),vb=velAt(b,c.px,c.py);
- const rvx=vb.x-va.x,rvy=vb.y-va.y,vn=rvx*c.nx+rvy*c.ny;
- const ra={x:c.px-a.x,y:c.py-a.y},rb={x:c.px-b.x,y:c.py-b.y};
- const k=a.invM+b.invM+a.invI*Math.pow(ra.x*c.ny-ra.y*c.nx,2)+b.invI*Math.pow(rb.x*c.ny-rb.y*c.nx,2);
- if(k<=0)return;
- const rest=Math.min(a.rest,b.rest);
- let jn=-(1+rest)*vn/k; if(jn<0)jn=0;
- impulse(a,-jn*c.nx,-jn*c.ny,c.px,c.py);impulse(b,jn*c.nx,jn*c.ny,c.px,c.py);
- // friction
- const va2=velAt(a,c.px,c.py),vb2=velAt(b,c.px,c.py);
- const tx=-c.ny,ty=c.nx,vt=(vb2.x-va2.x)*tx+(vb2.y-va2.y)*ty;
- const kt=a.invM+b.invM+a.invI*Math.pow(ra.x*ty-ra.y*tx,2)+b.invI*Math.pow(rb.x*ty-rb.y*tx,2);
- let jt=kt>0?-vt/kt:0;const mu=Math.sqrt(a.fric*b.fric)*jn;jt=Math.max(-mu,Math.min(mu,jt));
- impulse(a,-jt*tx,-jt*ty,c.px,c.py);impulse(b,jt*tx,jt*ty,c.px,c.py);
- // positional correction
- const corr=Math.max(c.depth-0.5,0)*0.6/(a.invM+b.invM||1);
- if(!a.static){a.x-=c.nx*corr*a.invM;a.y-=c.ny*corr*a.invM;}
- if(!b.static){b.x+=c.nx*corr*b.invM;b.y+=c.ny*corr*b.invM;}
-}
-function solveBolt(bt){
- const pa=local(bt.a,bt.ax,bt.ay),pb=local(bt.b,bt.bx,bt.by);
- const dx=pb.x-pa.x,dy=pb.y-pa.y,d=Math.hypot(dx,dy);if(d<0.01)return;
- const nx=dx/d,ny=dy/d,err=d-bt.rest;
- const va=velAt(bt.a,pa.x,pa.y),vb=velAt(bt.b,pb.x,pb.y);
- const vn=(vb.x-va.x)*nx+(vb.y-va.y)*ny;
- const ra={x:pa.x-bt.a.x,y:pa.y-bt.a.y},rb={x:pb.x-bt.b.x,y:pb.y-bt.b.y};
- const k=bt.a.invM+bt.b.invM+bt.a.invI*Math.pow(ra.x*ny-ra.y*nx,2)+bt.b.invI*Math.pow(rb.x*ny-rb.y*nx,2);
- if(k>0){const j=-vn/k;impulse(bt.a,-j*nx,-j*ny,pa.x,pa.y);impulse(bt.b,j*nx,j*ny,pb.x,pb.y);}
- const corr=err*0.85/(bt.a.invM+bt.b.invM||1);
- if(!bt.a.static){bt.a.x+=nx*corr*bt.a.invM;bt.a.y+=ny*corr*bt.a.invM;}
- if(!bt.b.static){bt.b.x-=nx*corr*bt.b.invM;bt.b.y-=ny*corr*bt.b.invM;}
-}
-function step(dt){
- const g=900*grav;
- for(const b of bodies){if(b.static)continue;
-  b.vy+=g*dt;b.vx+=wind*140*dt;
-  if(b.kind==='wheel'){const dir=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0);if(dir)b.av+=dir*22*dt;}
-  if(b.kind==='rocket'&&(keys['w']||keys['arrowup'])){b.vx+=Math.cos(b.a-Math.PI/2)*1600*dt;b.vy+=Math.sin(b.a-Math.PI/2)*1600*dt;
-   if(Math.random()<0.7)particles.push({x:b.x-Math.cos(b.a-Math.PI/2)*26,y:b.y-Math.sin(b.a-Math.PI/2)*26,vx:-Math.cos(b.a-Math.PI/2)*120+(Math.random()-0.5)*40,vy:-Math.sin(b.a-Math.PI/2)*120+60,life:0.5,c:'#ffb347',r:4+Math.random()*4});}
-  b.vx*=0.999;b.vy*=0.999;b.av*=0.995;
-  if(Math.hypot(b.vx,b.vy)<14&&Math.abs(b.av)<0.12){b.vx*=0.82;b.vy*=0.82;b.av*=0.7;}
- }
- if(dragB&&!dragB.static){const tx=mouse.x-dragOff.x,ty=mouse.y-dragOff.y;
-  dragB.vx+=(tx-dragB.x)*18*dt*8;dragB.vy+=(ty-dragB.y)*18*dt*8;dragB.vx*=0.85;dragB.vy*=0.85;dragB.av*=0.9;}
- for(const b of bodies){if(b.static)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.av*dt;
-  if(b.x<20){b.x=20;b.vx=Math.abs(b.vx)*0.4;}if(b.x>W-20){b.x=W-20;b.vx=-Math.abs(b.vx)*0.4;}
-  if(b.kind==='crate'||b.kind==='beam'){const up=Math.abs(Math.sin(b.a))<0.5;if(b.upright&&!up&&Math.abs(b.av)>0.6){toppled++;}b.upright=up;}
- }
- for(let it=0;it<10;it++){
-  for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
-   const a=bodies[i],b=bodies[j];if(a.static&&b.static)continue;
-   if(bolts.some(bt=>(bt.a===a&&bt.b===b)||(bt.a===b&&bt.b===a)))continue;
-   const c=collide(a,b);if(c){const pts=c.pts||[{x:c.px,y:c.py}];for(const p of pts)solveContact(a,b,{nx:c.nx,ny:c.ny,depth:c.depth/pts.length,px:p.x,py:p.y});}
+function corners(b) {
+  const hw = b.w / 2, hh = b.h / 2, out = [];
+  for (const [lx, ly] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]) {
+    const [rx, ry] = rot(lx, ly, b.angle);
+    out.push([b.x + rx, b.y + ry]);
   }
-  for(const bt of bolts)solveBolt(bt);
- }
- for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.life-=dt;}
- particles=particles.filter(p=>p.life>0);
- bodies=bodies.filter(b=>!b.dead&&b.y<H+400);
- bolts=bolts.filter(bt=>!bt.a.dead&&!bt.b.dead);
+  return out;
 }
-// ---------- presets ----------
-function clearAll(){bodies=bodies.filter(b=>b.kind==='ground');bolts=[];toppled=0;}
-function preset(name){
- clearAll();const gy=GROUND();
- if(name==='buggy'){const x=W*0.42,y=gy-120;
-  const ch=box(x,y,150,26,'#e4572e','chassis');const cab=box(x-8,y-32,74,40,'#f2a03d','cab');
-  const w1=circle(x-52,y+26,24,'#2b2f3a','wheel'),w2=circle(x+52,y+26,24,'#2b2f3a','wheel');
-  bolt(ch,w1,-52,26,0,0);bolt(ch,w2,52,26,0,0);weldCenters(ch,cab);
-  const rk=box(x-84,y-8,16,44,'#d64550','rocket');rk.a=Math.PI/2;bolt(ch,rk,-84,-8,0,0);
-  box(x+190,gy-14,120,28,'#7a8ba8','ramp',-0.22);box(x+330,gy-30,90,60,'#8fa3c4','block');
-  for(let i=0;i<4;i++)box(x+430+i*4,gy-22-i*44,44,44,['#f2a03d','#4ea5d9','#7bc950','#e4572e'][i],'crate');
- }
- if(name==='tower'){const x=W*0.5;
-  for(let r2=0;r2<5;r2++)for(let c2=0;c2<3;c2++)box(x-66+c2*66,gy-23-r2*45,64,44,['#4ea5d9','#f2a03d','#7bc950','#e4572e','#9b7ede'][(r2+c2)%5],'crate');
-  box(x,gy-252,220,20,'#8a5a33','beam');circle(x+180,gy-30,26,'#d64550','ball');
-  box(x-260,gy-20,90,40,'#8fa3c4','block');
- }
- if(name==='bridge'){const y=gy-150;const x1=W*0.16,x2=W*0.84;
-  statik(x1,y+60,150,120,'#5b6b8c');statik(x2,y+60,150,120,'#5b6b8c');
-  const p1=bodies.find(b=>b.static&&b.kind!=='ground'),p2=bodies.filter(b=>b.static&&b.kind!=='ground')[1];
-  const deck=box((x1+x2)/2,y,x2-x1+40,18,'#8a5a33','beam');
-  bolt(deck,p1,-(x2-x1)/2+30,0,60,-55);bolt(deck,p1,-(x2-x1)/2+30,9,60,-40);
-  bolt(deck,p2,(x2-x1)/2-30,0,-60,-55);bolt(deck,p2,(x2-x1)/2-30,9,-60,-40);
-  const s1=box((x1+x2)/2-90,y+46,150,14,'#a06a3b','beam',0.5);bolt(deck,s1,-90,9,60,-30);
-  const s2=box((x1+x2)/2+90,y+46,150,14,'#a06a3b','beam',-0.5);bolt(deck,s2,90,9,-60,-30);
-  bolt(s1,s2,60,30,-60,30);
-  const car=box(x1+40,y-40,90,22,'#e4572e','chassis');const w1=circle(x1+12,y-16,16,'#2b2f3a','wheel'),w2=circle(x1+68,y-16,16,'#2b2f3a','wheel');
-  bolt(car,w1,-28,24,0,0);bolt(car,w2,28,24,0,0);
-  box(W*0.5,gy-24,70,48,'#7bc950','crate');
- }
- if(name==='catapult'){const x=W*0.3,y=gy-40;
-  const base=box(x,y,170,22,'#8a5a33','beam');const arm=box(x+10,y-70,16,150,'#a06a3b','beam');
-  bolt(base,arm,10,-11,0,60);const cup=box(x+10,y-150,54,14,'#5b6b8c','beam');weldCenters(arm,cup);
-  const w1=circle(x-60,y+24,20,'#2b2f3a','wheel'),w2=circle(x+60,y+24,20,'#2b2f3a','wheel');bolt(base,w1,-60,24,0,0);bolt(base,w2,60,24,0,0);
-  circle(x+10,y-168,17,'#d64550','ball');
-  for(let i=0;i<3;i++)box(W*0.72,gy-22-i*44,44,44,'#4ea5d9','crate');
-  box(W*0.72,gy-154,120,16,'#8a5a33','beam');
- }
+function localToWorld(b, lx, ly) { const [rx, ry] = rot(lx, ly, b.angle); return [b.x + rx, b.y + ry]; }
+function worldToLocal(b, wx, wy) { return rot(wx - b.x, wy - b.y, -b.angle); }
+function pointVel(b, px, py) {
+  const rx = px - b.x, ry = py - b.y;
+  return [b.vx - b.av * ry, b.vy + b.av * rx];
 }
-// ---------- scenery ----------
-let staticsDone=false;
-function scenery(){if(staticsDone)return;staticsDone=true;const g=statik(W/2,GROUND()+40,W*3,80,'#578c40');g.kind='ground';}
-// ---------- rendering ----------
-function draw(){
- const gy=GROUND();
- const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#7db8f0');sky.addColorStop(0.6,'#bfe0fb');sky.addColorStop(1,'#eaf6ff');
- ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- ctx.fillStyle='rgba(255,255,255,.85)';
- for(const[cx,cy,s]of[[150,80,1],[420,55,0.7],[760,95,1.2],[1050,60,0.8],[1300,110,1]]){if(cx>W+120)continue;
-  ctx.beginPath();ctx.ellipse(cx% (W+200),cy,52*s,17*s,0,0,7);ctx.ellipse(cx%(W+200)+34*s,cy+5,38*s,13*s,0,0,7);ctx.fill();}
- ctx.fillStyle='rgba(90,130,180,.35)';
- for(let i=0;i<7;i++){const bx=i*(W/6)-40;ctx.beginPath();ctx.moveTo(bx,gy);ctx.lineTo(bx+90,gy-90-(i%3)*36);ctx.lineTo(bx+190,gy);ctx.fill();}
- ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1;
- for(let x=0;x<W;x+=44){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,gy);ctx.stroke();}
- for(let y=0;y<gy;y+=44){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
- const grd=ctx.createLinearGradient(0,gy,0,H);grd.addColorStop(0,'#69a84f');grd.addColorStop(0.25,'#578c40');grd.addColorStop(1,'#3f6b2e');
- ctx.fillStyle=grd;ctx.fillRect(0,gy,W,H-gy);
- ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(0,gy,W,3);
- for(const b of bodies){if(b.static&&b.kind!=='ground')drawBody(b,true);}
- for(const b of bodies){if(!b.static)drawBody(b,false);}
- ctx.strokeStyle='#39415e';ctx.lineWidth=3;
- for(const bt of bolts){const pa=local(bt.a,bt.ax,bt.ay),pb=local(bt.b,bt.bx,bt.by);
-  ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.stroke();
-  ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc((pa.x+pb.x)/2,(pa.y+pb.y)/2,4.5,0,7);ctx.fill();}
- for(const p of particles){ctx.globalAlpha=Math.max(p.life*2,0);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();}
- ctx.globalAlpha=1;
- if(weldFirst){ctx.strokeStyle='#ffb347';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.arc(weldFirst.x,weldFirst.y,26,0,7);ctx.stroke();ctx.setLineDash([]);}
- if(['crate','beam','wheel','ball','rocket'].includes(tool)){ctx.globalAlpha=0.45;ctx.fillStyle='#fff';
-  ctx.save();ctx.translate(mouse.x,mouse.y);ctx.rotate(spawnAngle);ctx.strokeStyle='#fff';ctx.lineWidth=2;
-  if(tool==='wheel'||tool==='ball'){ctx.beginPath();ctx.arc(0,0,tool==='wheel'?24:17,0,7);ctx.stroke();}
-  else{const s={crate:[44,44],beam:[120,18],rocket:[18,52]}[tool];ctx.strokeRect(-s[0]/2,-s[1]/2,s[0],s[1]);}
-  ctx.restore();ctx.globalAlpha=1;}
- document.getElementById('nparts').textContent=bodies.filter(b=>!b.static).length;
- document.getElementById('nbolts').textContent=bolts.length;
- document.getElementById('ntop').textContent=toppled;
+function applyImpulse(b, jx, jy, px, py) {
+  b.vx += jx * b.invMass; b.vy += jy * b.invMass;
+  b.av += cross(px - b.x, py - b.y, jx, jy) * b.invI;
 }
-function drawBody(b,isStatic){
- ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.a);
- ctx.shadowColor='rgba(20,30,60,.35)';ctx.shadowBlur=6;ctx.shadowOffsetY=4;
- if(b.type==='circle'){
-  ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(0,0,b.r,0,7);ctx.fill();
-  ctx.shadowBlur=0;
-  if(b.kind==='wheel'){ctx.fillStyle='#454c63';ctx.beginPath();ctx.arc(0,0,b.r*0.62,0,7);ctx.fill();
-   ctx.strokeStyle='#cfd8ff';ctx.lineWidth=3;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(i*Math.PI/2)*b.r*0.6,Math.sin(i*Math.PI/2)*b.r*0.6);ctx.stroke();}
-   ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(0,0,4.5,0,7);ctx.fill();}
-  else{ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.arc(-b.r*0.35,-b.r*0.35,b.r*0.28,0,7);ctx.fill();}
- }else{
-  ctx.fillStyle=b.color;const w=b.w,h=b.h;
-  ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,4);ctx.fill();ctx.shadowBlur=0;
-  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=2;ctx.strokeRect(-w/2+1,-h/2+1,w-2,h-2);
-  if(b.kind==='crate'){ctx.strokeStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.moveTo(-w/2,-h/2);ctx.lineTo(w/2,h/2);ctx.moveTo(w/2,-h/2);ctx.lineTo(-w/2,h/2);ctx.stroke();}
-  if(b.kind==='beam'){ctx.strokeStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.moveTo(-w/2+6,0);ctx.lineTo(w/2-6,0);ctx.stroke();}
-  if(b.kind==='rocket'){ctx.fillStyle='#ffd166';ctx.beginPath();ctx.moveTo(0,-h/2-12);ctx.lineTo(-w/2,-h/2);ctx.lineTo(w/2,-h/2);ctx.fill();
-   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-6,5,0,7);ctx.fill();}
-  if(b.kind==='cab'){ctx.fillStyle='#bfe0fb';ctx.fillRect(-w/2+8,-h/2+7,w-16,14);}
-  if(isStatic){ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillRect(-w/2,-h/2,w,5);}
- }
- ctx.restore();
+function effMass(b, nx, ny, px, py) {
+  const rx = px - b.x, ry = py - b.y;
+  const rn = cross(rx, ry, nx, ny);
+  return b.invMass + rn * rn * b.invI;
 }
-// ---------- input ----------
-function pick(x,y){let best=null,bd=1e9;for(const b of bodies){if(b.static)continue;
- const d=Math.hypot(b.x-x,b.y-y);const rr=b.type==='circle'?b.r+8:Math.hypot(b.w,b.h)/2;
- if(d<rr&&d<bd){bd=d;best=b;}}return best;}
-function spawn(kind,x,y){
- if(kind==='crate')box(x,y,44,44,['#f2a03d','#4ea5d9','#7bc950','#e4572e','#9b7ede'][nextId%5],'crate',spawnAngle);
- else if(kind==='beam')box(x,y,120,18,'#8a5a33','beam',spawnAngle);
- else if(kind==='wheel')circle(x,y,24,'#2b2f3a','wheel');
- else if(kind==='ball')circle(x,y,17,'#d64550','ball');
- else if(kind==='rocket'){const r2=box(x,y,18,52,'#d64550','rocket',spawnAngle);}
+function spawn(kind, x, y, angle) {
+  const b = makeBody(kind, x, y);
+  if (angle) b.angle = angle;
+  bodies.push(b);
+  return b;
 }
-cv.addEventListener('pointerdown',e=>{
- const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
- if(tool==='drag'){const b=pick(mouse.x,mouse.y);if(b){dragB=b;dragOff={x:mouse.x-b.x,y:mouse.y-b.y};}}
- else if(tool==='weld'){const b=pick(mouse.x,mouse.y);if(b){if(!weldFirst)weldFirst=b;else if(b!==weldFirst){weldCenters(weldFirst,b);weldFirst=null;}}}
- else if(tool==='erase'){const b=pick(mouse.x,mouse.y);if(b)b.dead=true;}
- else if(tool==='cannon'){const b=circle(40,GROUND()-30,13,'#39415e','ball');b.vx=620;b.vy=-360;}
- else if(tool==='bomb'){for(const b of bodies){if(b.static)continue;const dx=b.x-mouse.x,dy=b.y-mouse.y,d=Math.max(Math.hypot(dx,dy),30);
-  b.vx+=dx/d*9000/d*8;b.vy+=dy/d*9000/d*8-60;b.av+=(Math.random()-0.5)*3;}
-  for(let i=0;i<26;i++)particles.push({x:mouse.x,y:mouse.y,vx:(Math.random()-0.5)*420,vy:(Math.random()-0.5)*420,life:0.6,c:['#ffb347','#e4572e','#ffd166'][i%3],r:3+Math.random()*5});}
- else spawn(tool,mouse.x,mouse.y);
+
+/* ---------------- joints: welds and axles ---------------- */
+function addJoint(a, b, wx, wy) {
+  const [ax, ay] = worldToLocal(a, wx, wy);
+  const [bx, by] = worldToLocal(b, wx, wy);
+  const rigid = !(a.kind === 'wheel' || b.kind === 'wheel');
+  joints.push({ a, b, ax, ay, bx, by, rigid, relAngle: b.angle - a.angle });
+}
+function solveJointVelocity(j) {
+  const [pax, pay] = localToWorld(j.a, j.ax, j.ay);
+  const [pbx, pby] = localToWorld(j.b, j.bx, j.by);
+  const px = (pax + pbx) / 2, py = (pay + pby) / 2;
+  const [vax, vay] = pointVel(j.a, px, py);
+  const [vbx, vby] = pointVel(j.b, px, py);
+  const rvx = vbx - vax, rvy = vby - vay;
+  // Kill relative velocity at the anchor, one axis at a time.
+  for (const [nx, ny] of [[1, 0], [0, 1]]) {
+    const vn = rvx * nx + rvy * ny;
+    const k = effMass(j.a, nx, ny, px, py) + effMass(j.b, nx, ny, px, py);
+    if (k <= 0) continue;
+    const lam = -vn / k;
+    applyImpulse(j.a, -lam * nx, -lam * ny, px, py);
+    applyImpulse(j.b, lam * nx, lam * ny, px, py);
+  }
+  if (j.rigid) {
+    // A weld also locks the relative angle: drain relative spin.
+    const relAv = j.b.av - j.a.av;
+    const k = j.a.invI + j.b.invI;
+    if (k > 0) {
+      const lam = -relAv / k;
+      j.a.av -= lam * j.a.invI;
+      j.b.av += lam * j.b.invI;
+    }
+  }
+}
+function solveJointPosition(j) {
+  const [pax, pay] = localToWorld(j.a, j.ax, j.ay);
+  const [pbx, pby] = localToWorld(j.b, j.bx, j.by);
+  const ex = pbx - pax, ey = pby - pay;
+  const tot = j.a.invMass + j.b.invMass;
+  if (tot > 0) {
+    const corr = 0.85;
+    j.a.x += ex * (j.a.invMass / tot) * corr;
+    j.a.y += ey * (j.a.invMass / tot) * corr;
+    j.b.x -= ex * (j.b.invMass / tot) * corr;
+    j.b.y -= ey * (j.b.invMass / tot) * corr;
+  }
+  if (j.rigid) {
+    let err = (j.b.angle - j.a.angle) - j.relAngle;
+    while (err > Math.PI) err -= 2 * Math.PI;
+    while (err < -Math.PI) err += 2 * Math.PI;
+    const totI = j.a.invI + j.b.invI;
+    if (totI > 0) {
+      j.a.angle += err * (j.a.invI / totI) * 0.7;
+      j.b.angle -= err * (j.b.invI / totI) * 0.7;
+    }
+  }
+}
+
+/* ---------------- collision detection ---------------- */
+function boxAxes(b) {
+  const c = Math.cos(b.angle), s = Math.sin(b.angle);
+  return [[c, s], [-s, c]];
+}
+function projRange(pts, nx, ny) {
+  let mn = Infinity, mx = -Infinity;
+  for (const [x, y] of pts) { const d = x * nx + y * ny; if (d < mn) mn = d; if (d > mx) mx = d; }
+  return [mn, mx];
+}
+function pointInBox(px, py, b) {
+  const [lx, ly] = worldToLocal(b, px, py);
+  return Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2;
+}
+function collideBoxBox(a, b, out) {
+  const ca = corners(a), cb = corners(b);
+  let bestDepth = Infinity, bestNx = 0, bestNy = 0;
+  for (const [nx, ny] of [...boxAxes(a), ...boxAxes(b)]) {
+    const [a0, a1] = projRange(ca, nx, ny);
+    const [b0, b1] = projRange(cb, nx, ny);
+    const overlap = Math.min(a1, b1) - Math.max(a0, b0);
+    if (overlap <= 0) return;
+    if (overlap < bestDepth) { bestDepth = overlap; bestNx = nx; bestNy = ny; }
+  }
+  // Normal should point from a toward b.
+  if ((b.x - a.x) * bestNx + (b.y - a.y) * bestNy < 0) { bestNx = -bestNx; bestNy = -bestNy; }
+  let made = 0;
+  for (const [x, y] of ca) if (pointInBox(x, y, b)) { out.push({ a, b, nx: bestNx, ny: bestNy, px: x, py: y, depth: bestDepth }); made++; }
+  for (const [x, y] of cb) if (pointInBox(x, y, a)) { out.push({ a, b, nx: bestNx, ny: bestNy, px: x, py: y, depth: bestDepth }); made++; }
+  if (!made) out.push({ a, b, nx: bestNx, ny: bestNy, px: (a.x + b.x) / 2, py: (a.y + b.y) / 2, depth: bestDepth });
+}
+function collideCircleCircle(a, b, out) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const rr = a.r + b.r, d2 = dx * dx + dy * dy;
+  if (d2 >= rr * rr || d2 === 0) return;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+  out.push({ a, b, nx, ny, px: a.x + nx * a.r, py: a.y + ny * a.r, depth: rr - d });
+}
+function collideCircleBox(c, b, out, flip) {
+  const [lx, ly] = worldToLocal(b, c.x, c.y);
+  const hw = b.w / 2, hh = b.h / 2;
+  const qx = clamp(lx, -hw, hw), qy = clamp(ly, -hh, hh);
+  const dx = lx - qx, dy = ly - qy;
+  const d2 = dx * dx + dy * dy;
+  if (d2 > c.r * c.r) return;
+  let nlx, nly, depth;
+  if (d2 > 1e-9) {
+    const d = Math.sqrt(d2); nlx = dx / d; nly = dy / d; depth = c.r - d;
+  } else {
+    // Centre inside the box: push out along the shallowest face.
+    const px = hw - Math.abs(lx), py = hh - Math.abs(ly);
+    if (px < py) { nlx = lx >= 0 ? 1 : -1; nly = 0; depth = px + c.r; }
+    else { nlx = 0; nly = ly >= 0 ? 1 : -1; depth = py + c.r; }
+  }
+  const [nx, ny] = rot(nlx, nly, b.angle);
+  const [wx, wy] = localToWorld(b, qx, qy);
+  // Contact normal must point from a to b in the caller's pairing.
+  if (flip) out.push({ a: b, b: c, nx, ny, px: wx, py: wy, depth });
+  else out.push({ a: c, b, nx: -nx, ny: -ny, px: wx, py: wy, depth });
+}
+function groundContacts(b, out) {
+  // Contact normals point from body a toward body b; the ground sits below
+  // the part, so its normal is (0, +1) in canvas coordinates.
+  if (b.shape === 'circle') {
+    const depth = (b.y + b.r) - GROUND_Y;
+    if (depth > 0) out.push({ a: b, b: null, nx: 0, ny: 1, px: b.x, py: GROUND_Y, depth, ground: true });
+  } else {
+    for (const [x, y] of corners(b)) {
+      if (y > GROUND_Y) out.push({ a: b, b: null, nx: 0, ny: 1, px: x, py: GROUND_Y, depth: y - GROUND_Y, ground: true });
+    }
+  }
+  // Invisible side walls keep the playground tidy.
+  const reach = b.shape === 'circle' ? b.r : Math.hypot(b.w, b.h) / 2;
+  if (b.x - reach < 6 && b.vx < 0) b.vx = -b.vx * 0.4;
+  if (b.x + reach > W - 6 && b.vx > 0) b.vx = -b.vx * 0.4;
+  b.x = clamp(b.x, reach * 0.4, W - reach * 0.4);
+}
+
+/* ---------------- contact solving ---------------- */
+const REST = 0.16, MU = 0.85;
+function solveContactVelocity(c) {
+  const a = c.a, b = c.b;
+  const [vax, vay] = pointVel(a, c.px, c.py);
+  const [vbx, vby] = b ? pointVel(b, c.px, c.py) : [0, 0];
+  const rvx = vbx - vax, rvy = vby - vay;
+  const vn = rvx * c.nx + rvy * c.ny;
+  const kn = effMass(a, c.nx, c.ny, c.px, c.py) + (b ? effMass(b, c.nx, c.ny, c.px, c.py) : 0);
+  if (kn <= 0) return;
+  // Normal impulse, accumulated across iterations and clamped so contacts
+  // only ever push. Restitution kicks in only on real impacts, which keeps
+  // resting stacks from buzzing.
+  const rest = vn < -90 ? REST : 0;
+  const lambda = -(1 + rest) * vn / kn;
+  const newAcc = Math.max(c.jnAcc + lambda, 0);
+  const jn = newAcc - c.jnAcc;
+  c.jnAcc = newAcc;
+  applyImpulse(a, -jn * c.nx, -jn * c.ny, c.px, c.py);
+  if (b) applyImpulse(b, jn * c.nx, jn * c.ny, c.px, c.py);
+  // Friction along the tangent, accumulated and clamped by the total normal
+  // impulse (Coulomb), so stacks grip without creeping.
+  const tx = -c.ny, ty = c.nx;
+  const [wax, way] = pointVel(a, c.px, c.py);
+  const [wbx, wby] = b ? pointVel(b, c.px, c.py) : [0, 0];
+  const vt = (wbx - wax) * tx + (wby - way) * ty;
+  const kt = effMass(a, tx, ty, c.px, c.py) + (b ? effMass(b, tx, ty, c.px, c.py) : 0);
+  if (kt <= 0) return;
+  const maxF = MU * c.jnAcc;
+  const newTAcc = clamp(c.jtAcc - vt / kt, -maxF, maxF);
+  const jt = newTAcc - c.jtAcc;
+  c.jtAcc = newTAcc;
+  applyImpulse(a, -jt * tx, -jt * ty, c.px, c.py);
+  if (b) applyImpulse(b, jt * tx, jt * ty, c.px, c.py);
+}
+function solveContactPosition(c) {
+  const slop = 0.3, percent = 0.65;
+  const push = Math.max(c.depth - slop, 0) * percent;
+  if (push <= 0) return;
+  const a = c.a, b = c.b;
+  const tot = a.invMass + (b ? b.invMass : 0);
+  if (tot <= 0) return;
+  a.x -= c.nx * push * (a.invMass / tot);
+  a.y -= c.ny * push * (a.invMass / tot);
+  if (b) { b.x += c.nx * push * (b.invMass / tot); b.y += c.ny * push * (b.invMass / tot); }
+}
+
+/* ---------------- simulation step ---------------- */
+function stepPhysics(dt) {
+  simTime += dt;
+  const drive = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0);
+  const fire = !!(keys['w'] || keys['arrowup']);
+  for (const b of bodies) {
+    b.vy += gravity * dt;
+    if (b.kind === 'wheel' && drive !== 0) {
+      const target = drive * 14;
+      b.av += (target - b.av) * Math.min(1, dt * 7);
+    }
+    b.thrust = (b.kind === 'rocket' && fire) ? 1 : 0;
+    if (b.thrust) {
+      const [ux, uy] = rot(0, -1, b.angle);
+      const acc = 2600;
+      b.vx += ux * acc * dt; b.vy += uy * acc * dt;
+      spawnFlame(b);
+    }
+    // Gentle air drag keeps stacks calm without feeling syrupy.
+    b.vx *= 0.999; b.vy *= 0.999; b.av *= 0.995;
+  }
+  // Mouse drag: a stiff spring from the grab point to the cursor.
+  if (dragBody && mouse.down) {
+    const [gx, gy] = localToWorld(dragBody, dragDX, dragDY);
+    const [pvx, pvy] = pointVel(dragBody, gx, gy);
+    const fx = (mouse.x - gx) * 26 - pvx * 2.6;
+    const fy = (mouse.y - gy) * 26 - pvy * 2.6;
+    applyImpulse(dragBody, fx * dragBody.mass * dt, fy * dragBody.mass * dt, gx, gy);
+  }
+  for (const b of bodies) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.angle += b.av * dt;
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > 2400) { b.vx *= 2400 / sp; b.vy *= 2400 / sp; }
+    b.av = clamp(b.av, -30, 30);
+  }
+  // Broad + narrow phase.
+  const contacts = [];
+  for (let i = 0; i < bodies.length; i++) {
+    groundContacts(bodies[i], contacts);
+    for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j];
+      const ra = a.shape === 'circle' ? a.r : Math.hypot(a.w, a.h) / 2;
+      const rb = b.shape === 'circle' ? b.r : Math.hypot(b.w, b.h) / 2;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (dx * dx + dy * dy > (ra + rb) * (ra + rb)) continue;
+      if (a.shape === 'box' && b.shape === 'box') collideBoxBox(a, b, contacts);
+      else if (a.shape === 'circle' && b.shape === 'circle') collideCircleCircle(a, b, contacts);
+      else if (a.shape === 'circle') collideCircleBox(a, b, contacts, false);
+      else collideCircleBox(b, a, contacts, true);
+    }
+  }
+  for (const c of contacts) { c.jnAcc = 0; c.jtAcc = 0; }
+  for (let it = 0; it < ITER; it++) {
+    for (const c of contacts) solveContactVelocity(c);
+    for (const j of joints) solveJointVelocity(j);
+  }
+  for (const c of contacts) solveContactPosition(c);
+  for (const j of joints) solveJointPosition(j);
+  // Impact dust for hard landings.
+  for (const c of contacts) {
+    if (c.ground && c.a.vy > 260 && Math.random() < 0.5) spawnDust(c.px, GROUND_Y - 2);
+  }
+  updateParticles(dt);
+}
+function runSteps(n) {
+  for (let i = 0; i < n; i++) for (let s = 0; s < SUB; s++) stepPhysics(DT / SUB);
+}
+
+/* ---------------- particles ---------------- */
+function spawnFlame(b) {
+  const [tx, ty] = localToWorld(b, 0, b.h / 2 + 4);
+  const [dx, dy] = rot(0, 1, b.angle);
+  for (let i = 0; i < 2; i++) {
+    particles.push({
+      x: tx + (Math.random() - 0.5) * 8, y: ty + (Math.random() - 0.5) * 8,
+      vx: dx * (140 + Math.random() * 120) + (Math.random() - 0.5) * 40,
+      vy: dy * (140 + Math.random() * 120) + (Math.random() - 0.5) * 40,
+      life: 0.35 + Math.random() * 0.25, t: 0, kind: 'flame', size: 5 + Math.random() * 6
+    });
+  }
+}
+function spawnDust(x, y) {
+  particles.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 50,
+    life: 0.6, t: 0, kind: 'dust', size: 4 + Math.random() * 5 });
+}
+function updateParticles(dt) {
+  for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.kind === 'dust') p.vy -= 40 * dt; }
+  particles = particles.filter(p => p.t < p.life);
+}
+
+/* ---------------- blueprints ---------------- */
+function clearAll() { bodies = []; joints = []; particles = []; weldFirst = null; dragBody = null; }
+function buildCar(cx, gy) {
+  const chassis = spawn('beam', cx, gy - 46);
+  const w1 = spawn('wheel', cx - 52, gy - 22);
+  const w2 = spawn('wheel', cx + 52, gy - 22);
+  const cabin = spawn('crate', cx - 8, gy - 78);
+  const rocket = spawn('rocket', cx + 66, gy - 62);
+  rocket.angle = Math.PI / 2 + 0.5;
+  addJoint(chassis, w1, w1.x, w1.y);
+  addJoint(chassis, w2, w2.x, w2.y);
+  addJoint(chassis, cabin, cabin.x, gy - 56);
+  addJoint(chassis, rocket, cx + 58, gy - 52);
+  return { chassis, w1, w2, cabin, rocket };
+}
+function buildTower(cx, gy) {
+  // Stack layer by layer with exact heights so nothing starts overlapped:
+  // crate rows of 46px, beam slabs of 18px between them.
+  const made = [];
+  let top = gy;
+  const crateRow = n => {
+    const y = top - 23;
+    for (let i = 0; i < n; i++) made.push(spawn('crate', cx + (i - (n - 1) / 2) * 47, y));
+    top -= 46;
+  };
+  const slab = () => { made.push(spawn('beam', cx, top - 9)); top -= 18; };
+  crateRow(4); crateRow(4); slab();
+  crateRow(3); crateRow(3); slab();
+  crateRow(2); crateRow(1);
+  made.push(spawn('ball', cx, top - 19));
+  return made;
+}
+function buildBridge(cx, gy) {
+  const made = [];
+  const leftX = cx - 300, rightX = cx + 300, deckY = gy - 190;
+  for (const px of [leftX, rightX]) {
+    for (let r = 0; r < 4; r++) {
+      const c1 = spawn('crate', px - 24, gy - 23 - r * 47);
+      const c2 = spawn('crate', px + 24, gy - 23 - r * 47);
+      made.push(c1, c2);
+      if (r > 0) { addJoint(c1, made[made.length - 4], c1.x, c1.y + 23); addJoint(c2, made[made.length - 3], c2.x, c2.y + 23); }
+      addJoint(c1, c2, px, c1.y);
+    }
+  }
+  const deck1 = spawn('beam', cx - 150, deckY);
+  const deck2 = spawn('beam', cx, deckY);
+  const deck3 = spawn('beam', cx + 150, deckY);
+  const cap1 = spawn('beam', leftX, deckY - 16);
+  const cap2 = spawn('beam', rightX, deckY - 16);
+  made.push(deck1, deck2, deck3, cap1, cap2);
+  addJoint(deck1, deck2, cx - 75, deckY);
+  addJoint(deck2, deck3, cx + 75, deckY);
+  addJoint(deck1, cap1, leftX + 40, deckY - 8);
+  addJoint(deck3, cap2, rightX - 40, deckY - 8);
+  return { made, deckY };
+}
+function buildSled(cx, gy) {
+  const deck = spawn('beam', cx, gy - 30);
+  const r1 = spawn('rocket', cx - 40, gy - 62); r1.angle = -0.35;
+  const r2 = spawn('rocket', cx + 40, gy - 62); r2.angle = 0.35;
+  const crate = spawn('crate', cx, gy - 62);
+  addJoint(deck, r1, r1.x, gy - 40);
+  addJoint(deck, r2, r2.x, gy - 40);
+  addJoint(deck, crate, crate.x, gy - 40);
+  return { deck, r1, r2, crate };
+}
+const PRESETS = {
+  car() { clearAll(); buildCar(W / 2 - 120, GROUND_Y); spawn('crate', W / 2 + 260, GROUND_Y - 23); spawn('crate', W / 2 + 260, GROUND_Y - 70); spawn('ball', W / 2 + 330, GROUND_Y - 19); },
+  tower() { clearAll(); buildTower(W / 2, GROUND_Y); spawn('beam', 180, GROUND_Y - 12); spawn('crate', 1060, GROUND_Y - 23); },
+  bridge() { clearAll(); const { deckY } = buildBridge(W / 2, GROUND_Y); buildCar(W / 2 - 160, deckY - 9); },
+  sled() { clearAll(); buildSled(W / 2 - 160, GROUND_Y); buildTower(W / 2 + 320, GROUND_Y); }
+};
+
+/* ---------------- rendering ---------------- */
+function drawSky() {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  g.addColorStop(0, '#6ec1e8'); g.addColorStop(0.55, '#a8dcf5'); g.addColorStop(1, '#fdf3d8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND_Y);
+  // Sun with a soft halo.
+  const sg = ctx.createRadialGradient(1120, 96, 8, 1120, 96, 130);
+  sg.addColorStop(0, 'rgba(255,236,170,.95)'); sg.addColorStop(0.25, 'rgba(255,224,130,.55)'); sg.addColorStop(1, 'rgba(255,224,130,0)');
+  ctx.fillStyle = sg; ctx.fillRect(960, 0, 320, 280);
+  ctx.fillStyle = '#ffe9a3'; ctx.beginPath(); ctx.arc(1120, 96, 34, 0, 7); ctx.fill();
+  // Clouds drift slowly with sim time.
+  ctx.fillStyle = 'rgba(255,255,255,.88)';
+  const clouds = [[180, 84, 1], [470, 58, 0.75], [760, 110, 1.15], [1010, 150, 0.7]];
+  for (const [cx0, cy, s] of clouds) {
+    const cx = ((cx0 + simTime * 6) % (W + 240)) - 120;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 52 * s, 17 * s, 0, 0, 7);
+    ctx.ellipse(cx - 34 * s, cy + 5 * s, 34 * s, 13 * s, 0, 0, 7);
+    ctx.ellipse(cx + 36 * s, cy + 5 * s, 36 * s, 14 * s, 0, 0, 7);
+    ctx.fill();
+  }
+  // Two hill ridges for depth.
+  ctx.fillStyle = '#9fd0a8';
+  ctx.beginPath(); ctx.moveTo(0, GROUND_Y);
+  for (let x = 0; x <= W; x += 32) ctx.lineTo(x, GROUND_Y - 66 - Math.sin(x * 0.006 + 1.2) * 30);
+  ctx.lineTo(W, GROUND_Y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7fb98d';
+  ctx.beginPath(); ctx.moveTo(0, GROUND_Y);
+  for (let x = 0; x <= W; x += 32) ctx.lineTo(x, GROUND_Y - 30 - Math.sin(x * 0.009 + 4) * 18);
+  ctx.lineTo(W, GROUND_Y); ctx.closePath(); ctx.fill();
+}
+function drawGround() {
+  ctx.fillStyle = '#8a5a3b'; ctx.fillRect(0, GROUND_Y + 14, W, H - GROUND_Y - 14);
+  ctx.fillStyle = '#a06a42'; ctx.fillRect(0, GROUND_Y + 14, W, 10);
+  const g = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 16);
+  g.addColorStop(0, '#69b96f'); g.addColorStop(1, '#4c9455');
+  ctx.fillStyle = g; ctx.fillRect(0, GROUND_Y, W, 15);
+  ctx.fillStyle = 'rgba(0,0,0,.13)';
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 137.5) % W, y = GROUND_Y + 30 + ((i * 53.7) % 60);
+    ctx.fillRect(x, y, 5, 3);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, GROUND_Y + 1); ctx.lineTo(W, GROUND_Y + 1); ctx.stroke();
+}
+function drawShadow(b) {
+  const reach = b.shape === 'circle' ? b.r : Math.max(b.w, b.h) / 2;
+  const hgt = clamp(GROUND_Y - b.y, 0, 500);
+  const alpha = clamp(0.3 - hgt * 0.0004, 0.05, 0.3);
+  ctx.fillStyle = `rgba(20,40,25,${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(b.x, GROUND_Y + 8, reach * (1 + hgt * 0.0012), 6, 0, 0, 7);
+  ctx.fill();
+}
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawBody(b) {
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle);
+  if (b.kind === 'crate') {
+    const hw = b.w / 2, hh = b.h / 2;
+    ctx.fillStyle = '#c98d4e'; roundRectPath(-hw, -hh, b.w, b.h, 4); ctx.fill();
+    ctx.fillStyle = '#e0a55f'; roundRectPath(-hw, -hh, b.w, b.h * 0.45, 4); ctx.fill();
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3;
+    ctx.strokeRect(-hw + 3, -hh + 3, b.w - 6, b.h - 6);
+    ctx.beginPath();
+    ctx.moveTo(-hw + 4, -hh + 4); ctx.lineTo(hw - 4, hh - 4);
+    ctx.moveTo(hw - 4, -hh + 4); ctx.lineTo(-hw + 4, hh - 4);
+    ctx.stroke();
+  } else if (b.kind === 'beam') {
+    const hw = b.w / 2, hh = b.h / 2;
+    ctx.fillStyle = '#4a6b8a'; roundRectPath(-hw, -hh, b.w, b.h, 5); ctx.fill();
+    ctx.fillStyle = '#6d93b5'; roundRectPath(-hw, -hh, b.w, b.h * 0.45, 5); ctx.fill();
+    ctx.fillStyle = '#dcebf7';
+    for (const fx of [-0.38, -0.13, 0.13, 0.38]) { ctx.beginPath(); ctx.arc(fx * b.w, 0, 3.2, 0, 7); ctx.fill(); }
+  } else if (b.kind === 'wheel') {
+    ctx.fillStyle = '#26303c'; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3d4c5e'; ctx.beginPath(); ctx.arc(0, 0, b.r * 0.72, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#c7d6e4'; ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * b.r * 0.68, Math.sin(a) * b.r * 0.68);
+      ctx.lineTo(-Math.cos(a) * b.r * 0.68, -Math.sin(a) * b.r * 0.68); ctx.stroke();
+    }
+    ctx.fillStyle = '#e8590c'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+  } else if (b.kind === 'ball') {
+    const g = ctx.createRadialGradient(-6, -7, 3, 0, 0, b.r);
+    g.addColorStop(0, '#ffd6dd'); g.addColorStop(0.5, '#f25c78'); g.addColorStop(1, '#c2253f');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, b.r * 0.62, 0.4, 2.2); ctx.stroke();
+  } else if (b.kind === 'rocket') {
+    const hw = b.w / 2, hh = b.h / 2;
+    ctx.fillStyle = '#d64541';
+    ctx.beginPath(); ctx.moveTo(-hw, hh); ctx.lineTo(-hw - 7, hh); ctx.lineTo(-hw, hh - 16); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hw, hh); ctx.lineTo(hw + 7, hh); ctx.lineTo(hw, hh - 16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#eef2f6'; roundRectPath(-hw, -hh + 12, b.w, b.h - 12, 7); ctx.fill();
+    ctx.fillStyle = '#d64541';
+    ctx.beginPath(); ctx.moveTo(-hw, -hh + 16); ctx.quadraticCurveTo(0, -hh - 8, hw, -hh + 16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7cc4e8'; ctx.beginPath(); ctx.arc(0, -hh + 26, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#9fb3c8'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#5b7186'; ctx.fillRect(-hw + 3, hh - 8, b.w - 6, 6);
+    if (b.thrust) {
+      const fl = 16 + Math.random() * 14;
+      const fg = ctx.createLinearGradient(0, hh, 0, hh + fl + 12);
+      fg.addColorStop(0, 'rgba(255,240,170,.95)'); fg.addColorStop(0.4, 'rgba(255,160,60,.85)'); fg.addColorStop(1, 'rgba(240,80,30,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.moveTo(-7, hh + 2); ctx.lineTo(0, hh + fl + 12); ctx.lineTo(7, hh + 2); ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function drawJoints() {
+  for (const j of joints) {
+    const [px, py] = localToWorld(j.a, j.ax, j.ay);
+    ctx.fillStyle = j.rigid ? '#ffd43b' : '#e7f5ff';
+    ctx.strokeStyle = '#5b4a12'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(px, py, j.rigid ? 5 : 6, 0, 7); ctx.fill(); ctx.stroke();
+    if (!j.rigid) { ctx.fillStyle = '#1971c2'; ctx.beginPath(); ctx.arc(px, py, 2.4, 0, 7); ctx.fill(); }
+  }
+}
+function drawParticles() {
+  for (const p of particles) {
+    const k = 1 - p.t / p.life;
+    if (p.kind === 'flame') ctx.fillStyle = `rgba(255,${140 + Math.floor(80 * k)},40,${0.75 * k})`;
+    else ctx.fillStyle = `rgba(190,170,140,${0.5 * k})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + k * 0.7), 0, 7); ctx.fill();
+  }
+}
+function render() {
+  drawSky();
+  drawGround();
+  for (const b of bodies) drawShadow(b);
+  for (const b of bodies) drawBody(b);
+  drawJoints();
+  drawParticles();
+  if (weldFirst) {
+    ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(weldFirst.x, weldFirst.y, 30 + Math.sin(simTime * 6) * 3, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,212,59,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(weldFirst.x, weldFirst.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+  }
+  if (dragBody && mouse.down) {
+    const [gx, gy] = localToWorld(dragBody, dragDX, dragDY);
+    ctx.strokeStyle = 'rgba(25,113,194,.85)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+    ctx.fillStyle = '#1971c2'; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 5, 0, 7); ctx.fill();
+  }
+  if (paused) {
+    ctx.fillStyle = 'rgba(20,32,46,.55)'; ctx.fillRect(0, 0, W, 44);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Paused — press Space to resume', W / 2, 29);
+  }
+}
+
+/* ---------------- input ---------------- */
+function canvasPos(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+}
+function pickBody(x, y) {
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const b = bodies[i];
+    if (b.shape === 'circle') { if (Math.hypot(x - b.x, y - b.y) <= b.r + 4) return b; }
+    else if (pointInBox(x, y, b)) return b;
+  }
+  return null;
+}
+cv.addEventListener('pointerdown', e => {
+  const [x, y] = canvasPos(e);
+  mouse.x = x; mouse.y = y; mouse.down = true;
+  cv.setPointerCapture(e.pointerId);
+  if (tool === 'drag') {
+    dragBody = pickBody(x, y);
+    if (dragBody) { const [lx, ly] = worldToLocal(dragBody, x, y); dragDX = lx; dragDY = ly; }
+  } else if (tool === 'weld') {
+    const hit = pickBody(x, y);
+    if (hit) {
+      if (!weldFirst) weldFirst = hit;
+      else if (hit !== weldFirst) {
+        addJoint(weldFirst, hit, (weldFirst.x + hit.x) / 2, (weldFirst.y + hit.y) / 2);
+        weldFirst = null;
+      }
+    } else weldFirst = null;
+  } else if (tool === 'erase') {
+    const hit = pickBody(x, y);
+    if (hit) {
+      bodies = bodies.filter(b => b !== hit);
+      joints = joints.filter(j => j.a !== hit && j.b !== hit);
+      if (weldFirst === hit) weldFirst = null;
+    }
+  } else {
+    spawn(tool, x, Math.min(y, GROUND_Y - 30));
+  }
 });
-cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;});
-addEventListener('pointerup',()=>dragB=null);
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
- if(e.key===' '){e.preventDefault();togglePause();}
- if(e.key.toLowerCase()==='r')spawnAngle+=Math.PI/8;});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function togglePause(){paused=!paused;document.getElementById('pause').textContent=paused?'▶ Resume physics':'⏸ Pause physics';}
-document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>{
- document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('on'));btn.classList.add('on');
- tool=btn.dataset.tool;weldFirst=null;document.getElementById('tname').textContent=btn.querySelector('b').textContent.replace(/^\S+\s/,'');});
-document.querySelectorAll('[data-preset]').forEach(btn=>btn.onclick=()=>preset(btn.dataset.preset));
-document.getElementById('pause').onclick=togglePause;
-document.getElementById('clear').onclick=clearAll;
-document.getElementById('grav').oninput=e=>{grav=e.target.value/100;document.getElementById('gv').textContent=grav.toFixed(1)+'×';};
-document.getElementById('wind').oninput=e=>{wind=e.target.value/100;document.getElementById('wv').textContent=e.target.value;};
-// ---------- loop & shots ----------
-resize();scenery();
-const shot=new URLSearchParams(location.search).get('shot');
-function runSteps(n,drive){for(let i=0;i<n;i++){if(drive)keys['d']=true;step(1/60);}keys['d']=false;}
-if(shot==='build'){preset('tower');spawn('crate',W*0.5-160,GROUND()-160);runSteps(34);}
-else if(shot==='collapse'){preset('tower');runSteps(34);const b=circle(430,GROUND()-250,24,'#d64550','ball');b.vx=920;b.vy=-120;runSteps(14);
- for(const bd of bodies){if(bd.static)continue;const dx=bd.x-(W*0.5-120),dy=bd.y-(GROUND()-90),d=Math.max(Math.hypot(dx,dy),40);bd.vx+=dx/d*26000/d;bd.vy+=dy/d*26000/d-120;bd.av+=dx*0.004;}
- runSteps(20);}
-else if(shot==='vehicle'){preset('buggy');runSteps(95,true);}
-else if(shot==='result'){preset('bridge');runSteps(25);runSteps(55,true);}
-else{preset('buggy');}
-let last=performance.now(),acc=0;
-function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000,0.05);last=t;
- if(!paused){acc+=dt;while(acc>1/60){step(1/60);acc-=1/60;}}
- draw();}
+cv.addEventListener('pointermove', e => { const [x, y] = canvasPos(e); mouse.x = x; mouse.y = y; });
+cv.addEventListener('pointerup', () => { mouse.down = false; dragBody = null; });
+cv.addEventListener('pointerleave', () => { mouse.down = false; dragBody = null; });
+
+document.querySelectorAll('#tools button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    tool = btn.dataset.tool; weldFirst = null;
+    document.querySelectorAll('#tools button').forEach(x => x.classList.toggle('on', x === btn));
+  });
+});
+document.querySelectorAll('#presets button').forEach(btn => {
+  btn.addEventListener('click', () => { PRESETS[btn.dataset.preset](); paused = false; syncPauseBtn(); });
+});
+const gravEl = document.getElementById('grav');
+gravEl.addEventListener('input', () => {
+  gravity = Number(gravEl.value);
+  document.getElementById('gravVal').textContent = String(gravity);
+});
+const pauseBtn = document.getElementById('pauseBtn');
+function syncPauseBtn() { pauseBtn.textContent = paused ? '▶ Resume' : '⏸ Pause'; }
+pauseBtn.addEventListener('click', () => { paused = !paused; syncPauseBtn(); });
+document.getElementById('clearBtn').addEventListener('click', clearAll);
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === ' ') { e.preventDefault(); paused = !paused; syncPauseBtn(); }
+  const toolKeys = { '1': 'drag', '2': 'crate', '3': 'beam', '4': 'wheel', '5': 'ball', '6': 'rocket', '7': 'weld', '8': 'erase' };
+  if (toolKeys[k]) document.querySelector(`#tools button[data-tool="${toolKeys[k]}"]`).click();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+/* ---------------- stats + main loop ---------------- */
+const statsEl = document.getElementById('stats');
+let statTick = 0;
+function updateStats() {
+  if (++statTick % 12) return;
+  statsEl.textContent = `parts ${bodies.length} · welds ${joints.length} · ${Math.round(fpsSmooth)} fps`;
+}
+let lastT = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dtReal = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  if (dtReal > 0) fpsSmooth = fpsSmooth * 0.92 + (1 / dtReal) * 0.08;
+  if (!paused) {
+    acc += dtReal;
+    let guard = 0;
+    while (acc >= DT && guard++ < 5) { runSteps(1); acc -= DT; }
+    if (guard >= 5) acc = 0;
+  }
+  render();
+  updateStats();
+}
+
+/* ---------------- screenshot scenes ---------------- */
+function shotScene(name) {
+  clearAll();
+  if (name === 'build') {
+    buildTower(W / 2 - 60, GROUND_Y);
+    buildCar(250, GROUND_Y);
+    spawn('beam', 1010, GROUND_Y - 12);
+    spawn('ball', 1100, GROUND_Y - 19);
+    runSteps(110);
+  } else if (name === 'collapse') {
+    const made = buildTower(W / 2, GROUND_Y);
+    runSteps(70);
+    // Yank a bottom-right crate out from under the tower, then catch the fall.
+    const victim = made[3];
+    victim.vx = 640; victim.vy = -40; victim.av = 3.4;
+    made[made.length - 1].vx = -170;
+    runSteps(42);
+  } else if (name === 'vehicle') {
+    const car = buildCar(230, GROUND_Y);
+    buildTower(1010, GROUND_Y);
+    keys['d'] = true;
+    runSteps(115);
+    keys['d'] = false;
+    car.w1.av = 13; car.w2.av = 13;
+    runSteps(4);
+  } else if (name === 'result') {
+    const { deckY } = buildBridge(W / 2, GROUND_Y);
+    const car = buildCar(W / 2 - 210, deckY - 9);
+    runSteps(50);
+    keys['d'] = true;
+    runSteps(55);
+    keys['d'] = false;
+    car.w1.av = 12; car.w2.av = 12;
+    runSteps(3);
+  }
+  paused = true; syncPauseBtn();
+  render();
+}
+
+/* ---------------- boot ---------------- */
+const shot = new URLSearchParams(location.search).get('shot');
+if (shot && ['build', 'collapse', 'vehicle', 'result'].includes(shot)) {
+  shotScene(shot);
+} else {
+  PRESETS.car();
+  runSteps(40);
+}
+render();
 requestAnimationFrame(frame);
-</script></body></html>
+
+/* Small handle for automated checks: counts and a spawn helper. */
+window.__game = {
+  count: () => bodies.length,
+  welds: () => joints.length,
+  spawnAt: (kind, x, y) => { spawn(kind, x, y); return bodies.length; },
+  step: n => runSteps(n || 1),
+  renderNow: () => render()
+};
+window.__ready = true;
+</script>
+</body>
+</html>

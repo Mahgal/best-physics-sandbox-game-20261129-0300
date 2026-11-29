@@ -1,37 +1,40 @@
-// Pardon Run entry program (Node 22, standard library only).
-// It hands the game in: copies game/ and screenshots/ from beside
-// this file into the output directory and writes dossier.json with
-// the kit's buildDossier. Outside the grader, MAKEFUN_OUTPUT_DIR
-// stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Emberworks Sandbox — entry builder.
 //
-// The output directory itself is never chmodded or removed: in the
-// grader it is an externally mounted directory owned by another
-// user, and touching its mode would fail the run. Only files this
-// program creates are written, so two runs produce identical bytes.
+// Running `node main.ts` copies the playable game and its screenshots into the
+// output folder the scorer expects, then writes dossier.json describing them.
+// Everything here uses only the Node standard library plus the vendored
+// dossier helper, so the same command works anywhere Node 22 runs.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+// The folder this file lives in is the source of truth for game/ and
+// screenshots/; resolving paths from here keeps the build correct no matter
+// which directory the command is launched from.
+const here = dirname(fileURLToPath(import.meta.url));
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
+// The grader hands us MAKEFUN_OUTPUT_DIR; local runs fall back to /output.
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, {
-    text_max_bytes: 163840,
-    screenshots: { max: 4, max_bytes: 262144 },
-    game_max_files: 993,
-    game_max_bytes: 50331648,
-    game_path_max_bytes: 1000,
-  }),
-);
+// Make sure the destination exists, then mirror both asset trees into it.
+// cpSync with recursive copies files and nested folders in one call.
+mkdirSync(outDir, { recursive: true });
+cpSync(join(here, 'game'), join(outDir, 'game'), { recursive: true });
+cpSync(join(here, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
+
+// Caps mirror the bounty's gate: a 160 KiB dossier text budget, at most four
+// screenshots of 256 KiB each, and generous room for the game tree itself.
+const dossier = buildDossier(outDir, {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+});
+
+writeFileSync(join(outDir, 'dossier.json'), dossier);
+
+console.log(`Emberworks Sandbox: game + screenshots copied to ${outDir}, dossier.json written.`);
